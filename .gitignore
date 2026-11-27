@@ -136,3 +136,5 @@ uClinux/romfs
 /user/busybox/route
 /user/busybox/telnet
 /user/busybox/ifconfig
+
+/uMacBoot/build/*

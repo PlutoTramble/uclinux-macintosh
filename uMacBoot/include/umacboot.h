@@ -1,0 +1,9 @@
+
+#ifndef UMACBOOT_H
+#define UMACBOOT_H
+
+#define UMACBOOT_MAGIC_IMAGE = 0x554d4254 // 'UMBT'
+#define UMACBOOT_VERSION 1
+
+
+#endif //UMACBOOT_H
