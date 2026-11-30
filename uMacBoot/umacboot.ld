@@ -1,10 +1,23 @@
 
-ENTRY(begin)
+ENTRY(entry)
 
 SECTIONS
 {
     .text : {
-        *boot.o(.text)      /* Guarantees 'begin' and magic header are at offset 0 */
+        *boot.o(.text)
         *(.text*)
+        *(.rodata*)
+        . = ALIGN(4);
+    }
+    .data : {
+        *(.data)
+        . = ALIGN(4);
+    }
+    .bss : {
+        __bss_start = .;
+        *(.bss)
+        *(COMMON)
+        . = ALIGN(4);
+        __bss_end = .;
     }
 }

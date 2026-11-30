@@ -7,7 +7,7 @@
 
 #include "../include/umacboot.h"
 
-void umacboot(void)
+void umacboot(const struct rom_state *rs)
 {
     return;
 }
