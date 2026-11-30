@@ -8,11 +8,11 @@ FSDIR=rootdir
 OVERLAYDIR=rootdir-overlay
 KERNEL_PATH=../uClinux/images/kernel
 CMDLINE_FILE=cmdline
-BOOTLOADER_DIR=../bootloader
+BOOTLOADER_DIR=../uMacBoot
 STAGE=__stage
 
 install_bootloader() {
-    "$BOOTLOADER_DIR/installer" -b "$BOOTLOADER_DIR/boot_block.bin" -d "$BOOTLOADER_DIR/scsi_hdd_driver.bin" -s "$FILE"
+    "$BOOTLOADER_DIR/umacdisk" -l "$BOOTLOADER_DIR/umacboot.bin" -k "$KERNEL_PATH" -c "$CMDLINE_FILE" -o "$FILE"
 }
 
 for tool in mke2fs debugfs fakeroot od; do
@@ -24,9 +24,9 @@ for tool in mke2fs debugfs fakeroot od; do
 done
 
 # Initial verification
-[ -f "$BOOTLOADER_DIR/boot_block.bin" ] ||
+[ -f "$BOOTLOADER_DIR/umacboot.bin" ] ||
 {
-  echo "error: bootloader/boot_block.bin missing, run ./build.sh first";
+  echo "error: $BOOTLOADER_DIR/umacboot.bin missing, run umacboot/build.sh first";
   exit 1;
 }
 [ -d "$FSDIR/bin" ] ||
@@ -35,18 +35,29 @@ done
   exit 1;
 }
 
-echo "Building bootloader installer..."
-make -C "$BOOTLOADER_DIR" installer
-
 echo "Creating empty ${SIZE_MB} MB image and writing partition map + bootloader..."
 rm -f "$FILE"
 truncate -s "${SIZE_MB}M" "$FILE"
 install_bootloader
 
 # partition map entry lives in block 1 (offset 512), big endian:
-#   +8  = first block of partition, +12 = number of blocks in partition
-PART_START=$(od -An -tu4 --endian=big -j 520 -N4 "$FILE" | tr -d ' ')
-PART_BLOCKS=$(od -An -tu4 --endian=big -j 524 -N4 "$FILE" | tr -d ' ')
+#   +0 = 'PM', +8 = first block of partition, +12 = number of blocks in partition, +48 = partition type
+PART_START=
+PART_BLOCKS=
+# umacboot writes the root partition as an Apple_UNIX_SVR2 entry
+for i in 1 2 3 4 5 6 7 8; do
+  TYPE=$(dd if="$FILE" bs=1 skip=$((i * 512 + 48)) count=32 2>/dev/null | tr -d '\0')
+  if [ "$TYPE" = "Apple_UNIX_SVR2" ]; then
+      PART_START=$(od -An -tu4 --endian=big -j $((i * 512 + 8)) -N4 "$FILE" | tr -d ' ')
+      PART_BLOCKS=$(od -An -tu4 --endian=big -j $((i * 512 + 12)) -N4 "$FILE" | tr -d ' ')
+      break
+  fi
+done
+[ -n "$PART_START" ] ||
+{
+  echo "error: no Apple_UNIX_SVR2 partition found in the partition map";
+  exit 1;
+}
 OFFSET=$((PART_START * 512))
 FS_KB=$((PART_BLOCKS * 512 / 1024))
 echo "Partition starts at block $PART_START (byte offset $OFFSET), size ${FS_KB} KB"

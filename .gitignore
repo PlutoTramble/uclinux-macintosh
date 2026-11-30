@@ -138,3 +138,6 @@ uClinux/romfs
 /user/busybox/ifconfig
 
 /uMacBoot/build/*
+/uMacBoot/mkreloc
+/uMacBoot/umacboot.bin
+/uMacBoot/umacdisk
