@@ -185,5 +185,3 @@ chmod 755 ${ROOTDIR}/usr/bin/*
 
 makeIn mplay all
 copy mplay/mplay "${ROOTDIR}/bin/"
-
-makeIn ../bootloader boot_block.bin

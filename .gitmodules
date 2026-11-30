@@ -1,3 +1,1 @@
-[submodule "bootloader"]
-	path = bootloader
-	url = https://github.com/notvelleda/tiny-mac-bootloader.git
+
