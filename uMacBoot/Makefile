@@ -44,10 +44,13 @@ build/umacboot1m.elf: $(OBJS) umacboot.ld
 build/%.bin: build/%.elf
 	$(OBJCOPY) -O binary $< $@
 
-tools: mkreloc umacboot.bin
+tools: umacdisk mkreloc umacboot.bin
 
 mkreloc: tools/mkreloc.c include/umacboot.h
 	$(HOSTCC) $(HOSTCFLAGS) -o $@ tools/mkreloc.c
+
+umacdisk: tools/umacdisk.c include/umacboot.h
+	$(HOSTCC) $(HOSTCFLAGS) -o $@ tools/umacdisk.c
 
 umacboot.bin: mkreloc build/umacboot0.bin build/umacboot1m.bin
 	./mkreloc -e build/umacboot0.elf -a build/umacboot0.bin -b build/umacboot1m.bin -o $@

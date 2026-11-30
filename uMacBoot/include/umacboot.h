@@ -16,6 +16,7 @@
 #define UMACBOOT_MAGIC_IMAGE    0x554d4254  /* 'UMBT' */
 #define UMACBOOT_BLOB_MAGIC     0x554d4c42  /* 'UMLB' */
 #define UMACBOOT_VERSION        1
+#define UMACBOOT_CMDLINE_MAX      256
 
 
 struct rom_state { uint32_t d5, a0, sp, a5, sr; };  /* filled by entry.S */
