@@ -25,12 +25,12 @@ Unfortunately, Mini vMac won't work because it doesn't emulate the Mac's SCSI co
 - keyboard
 - SCSI controller
 - sound
+- serial : modem port = `/dev/ttyS0`, printer port = `/dev/ttyS1`
 - Daynaport SCSI to ethernet adapter
 
 ## what doesn't
 - mouse
 - floppy drives
-- serial
 - it boots on other compact Macintoshes (classic and se), but is unusable
   - (fix is underway)
 

@@ -1,3 +1,4 @@
-[submodule "bootloader"]
-	path = bootloader
-	url = https://github.com/notvelleda/tiny-mac-bootloader.git
+
+[submodule "uMacBoot"]
+	path = uMacBoot
+	url = https://github.com/PlutoTramble/uMacBoot
