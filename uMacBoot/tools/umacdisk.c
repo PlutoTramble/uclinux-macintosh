@@ -243,19 +243,19 @@ int main(int argc, char **argv)
     put16(blk + 24, 1);                         /* ddType: Mac OS */
     write_block(f, 0, blk, UMACBOOT_BLOCK_SIZE);
 
-    /* block 1: root (Linux sda1) */
-    map_entry(blk, UMACBOOT_ROOT_START, total_blocks - UMACBOOT_ROOT_START, "root", "Apple_UNIX_SVR2");
-    write_block(f, 1, blk, UMACBOOT_BLOCK_SIZE);
-
-    /* block 2: the driver, with the checksum the ROM verifies (SCSIBoot.a DoNewPartition) */
+    /* block 1: the driver, with the checksum the ROM verifies (SCSIBoot.a DoNewPartition) */
     map_entry(blk, UMACBOOT_LOADER_BLOCK, loader_blocks, "Macintosh", "Apple_Driver");
     put32(blk + 96, loader_blocks * UMACBOOT_BLOCK_SIZE);        /* pmBootSize: checksummed bytes, at most what the ROM loads */
     put32(blk + 116, rom_driver_checksum(loader_padded, loader_blocks * UMACBOOT_BLOCK_SIZE)); /* pmBootChecksum */
     strcpy((char *) blk + 120, "68000");        /* pmProcessor */
+    write_block(f, 1, blk, UMACBOOT_BLOCK_SIZE);
+
+    /* block 2: Apple_HFS, which the ROM requires before it calls the driver. it's a raw boot partition here */
+    map_entry(blk, UMACBOOT_BOOT_START, UMACBOOT_BOOT_BLOCKS, "uClinux boot", "Apple_HFS");
     write_block(f, 2, blk, UMACBOOT_BLOCK_SIZE);
 
-    /* block 3: Apple_HFS, which the ROM requires before it calls the driver. it's a raw boot partition here */
-    map_entry(blk, UMACBOOT_BOOT_START, UMACBOOT_BOOT_BLOCKS, "uClinux boot", "Apple_HFS");
+    /* block 3: root (Linux sda3) */
+    map_entry(blk, UMACBOOT_ROOT_START, total_blocks - UMACBOOT_ROOT_START, "root", "Apple_UNIX_SVR2");
     write_block(f, 3, blk, UMACBOOT_BLOCK_SIZE);
 
     write_block(f, UMACBOOT_LOADER_BLOCK, loader_padded, loader_blocks * UMACBOOT_BLOCK_SIZE);

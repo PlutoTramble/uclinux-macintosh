@@ -19,7 +19,7 @@ HOSTCFLAGS ?= -O2 -Wall -Wextra
 
 CFLAGS := -m68000 -Os -fomit-frame-pointer -ffreestanding -fno-builtin -fno-strict-aliasing -Wall -Iinclude
 ASFLAGS += -m68000 -M --register-prefix-optional
-OBJNAMES := boot main
+OBJNAMES := boot scsitrap handoff main console scsi plan util font8x8
 OBJS := $(addprefix build/,$(addsuffix .o,$(OBJNAMES)))
 
 all: umacboot.bin tools
