@@ -12,9 +12,11 @@ makeClean() {
   wd=$(pwd)
 
   cd "${dir}"
-  make clean || true
+  make -i clean
   cd "${wd}"
 }
+
+cc/cleanup.sh
 
 makeClean busybox
 rm busybox/cat || true
@@ -69,6 +71,5 @@ makeClean file_utils
 makeClean sys_utils
 makeClean mount
 makeClean mplay
-makeClean ../bootloader
 
-rm root.img || true
+rm -f root.img

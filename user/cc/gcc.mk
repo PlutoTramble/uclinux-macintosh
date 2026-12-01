@@ -1,4 +1,4 @@
-# Builds GCC 1.42 (../../gcc) for the Mac: cc1 and cpp (cccp) as uClinux
+# Builds GCC 1.42 for the Mac: cc1 and cpp (cccp) as uClinux
 # flat binaries, plus cc1-host and cpp-host for testing at build time.
 # Runs inside the build container (see build-in-container.sh).
 #

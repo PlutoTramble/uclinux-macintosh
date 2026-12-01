@@ -7,7 +7,7 @@ echo "### Step 1/3: cleanup kernel"
 ./uClinux/cleanup.sh
 
 echo "### Setp 2/3: cleanup uMacBoot"
-# TODO : Add cleanup script
+(cd uMacBoot && make clean)
 
 echo "### Step 3/3: cleanup user programs"
 ./user/cleanup.sh

@@ -15,7 +15,7 @@ cd "$(dirname "$0")"
 
 CC_DIR="$(pwd)"
 UCLINUX_DIR="$(cd ../../uClinux && pwd)"
-GCC_DIR="$(cd ../../gcc && pwd)"
+GCC_DIR="$(cd gcc-1.42 && pwd)"
 ROOTDIR="${ROOTDIR:-$(cd .. && pwd)/rootdir}"
 
 if [ ! -f "${GCC_DIR}/cccp.c" ]; then
