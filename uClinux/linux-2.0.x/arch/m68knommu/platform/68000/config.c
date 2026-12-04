@@ -106,6 +106,7 @@ static void timer1_interrupt(int irq, void *dummy, struct pt_regs * regs)
 
 #ifdef CONFIG_MAC_PLUS
 extern char *command_line_from_bootloader;
+extern unsigned long machine_info_from_bootloader;
 extern int (*mach_keyb_init) (void);
 
 #define VIA_TIME(ms) ((ms) * 392)
@@ -138,17 +139,19 @@ static volatile int via_in_irq;
 // VIA interrupt
 static void via_interrupt(int irq, void *dev_id, struct pt_regs *regs) {
     register u_char flag;
+    char is_mac_plus = (((machine_info_from_bootloader >> 16) & 0xFFFF) == 0x0075);
 
     if (via_in_irq)
         return; // nested through IPL3: the outer call (or the next IPL1) handles it
     via_in_irq = 1;
 
     flag = MAC_VIA_IFR;
-    MAC_VIA_IFR = 0xff; // clear interrupt flags
+    // only clear the flags we read:
+    MAC_VIA_IFR = MAC_VIA_IFR = flag & 0x7f;
 
     // call interrupt handler based on interrupt flags
 
-    if (flag & MAC_VIA_INT_KBRDY) {
+    if (flag & MAC_VIA_INT_KBRDY && is_mac_plus) {
         // keyboard ready interrupt, placed before everything else since keyboard timings are fucky and we want it prioritized
         mac_keyb_int_ready();
     }
@@ -157,7 +160,8 @@ static void via_interrupt(int irq, void *dev_id, struct pt_regs *regs) {
         // vblank interrupt
         mac_sound_vblank();
         fbcon_vbl_handler(irq, regs, dev_id);
-        mac_keyb_send_queue();
+        if (is_mac_plus)
+            mac_keyb_send_queue();
     }
 
     /*if (flag & MAC_VIA_INT_KBCLK) {
