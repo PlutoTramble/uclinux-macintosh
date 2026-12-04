@@ -221,6 +221,20 @@ expand_binop (mode, binoptab, op0, op1, target, unsignedp, methods)
       rtx insn_before, insn_first, insn_last;
       rtx funexp = gen_rtx (SYMBOL_REF, Pmode,
 			    binoptab->handlers[(int) mode].lib_call);
+      enum machine_mode cmode = mode;	/* mode of the second argument */
+
+      /* uclinux-mac-plus: the shift helpers for long long (libgcc's
+	 __ashldi3, __ashrdi3, __lshrdi3 and gcc1compat's __lshldi3) take the
+	 shift count as a plain int.  Passing it as a long long would put the
+	 (zero) high word at the lower address, which is the one they read.  */
+      if (mode == DImode
+	  && (binoptab == ashl_optab || binoptab == ashr_optab
+	      || binoptab == lshl_optab || binoptab == lshr_optab))
+	{
+	  cmode = SImode;
+	  if (GET_MODE (op1) != VOIDmode && GET_MODE (op1) != SImode)
+	    op1 = convert_to_mode (SImode, op1, 1);
+	}
 
       /* Pass the address through a pseudoreg, if desired,
 	 before the "beginning" of the library call.
@@ -240,7 +254,7 @@ expand_binop (mode, binoptab, op0, op1, target, unsignedp, methods)
 	 if the libcall is cse'd or moved.  */
       emit_library_call (gen_rtx (SYMBOL_REF, Pmode,
 				  binoptab->handlers[(int) mode].lib_call),
-			 1, mode, 2, op0, mode, op1, mode);
+			 1, mode, 2, op0, mode, op1, cmode);
       target = hard_libcall_value (mode);
       temp = copy_to_reg (target);
 

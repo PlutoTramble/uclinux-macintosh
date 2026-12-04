@@ -190,16 +190,34 @@ output_move_double (operands)
 	latehalf[1] = const0_rtx;
       else if (GET_CODE (operands[1]) == CONST_DOUBLE)
 	{
+	  /* uclinux-mac-plus: tm-uclinux.h defines WORDS_BIG_ENDIAN, so word 0
+	     (the one at the lower address / the lower register) of a DImode
+	     value is the HIGH half.  For an integer constant LOW and HIGH
+	     are the low and high 32 bits on every host, so use them the
+	     same way everywhere.  Only a floating constant holds the
+	     host's own word order (the HOST_WORDS_BIG_ENDIAN case below).  */
+	  if (GET_MODE (operands[1]) != DFmode)
+	    {
+	      latehalf[1] = gen_rtx (CONST_INT, VOIDmode,
+				     CONST_DOUBLE_LOW (operands[1]));
+	      operands[1] = gen_rtx (CONST_INT, VOIDmode,
+				     CONST_DOUBLE_HIGH (operands[1]));
+	    }
+	  else
 #ifndef HOST_WORDS_BIG_ENDIAN
-	  latehalf[1] = gen_rtx (CONST_INT, VOIDmode,
-				 CONST_DOUBLE_LOW (operands[1]));
-	  operands[1] = gen_rtx (CONST_INT, VOIDmode,
-				 CONST_DOUBLE_HIGH (operands[1]));
+	    {
+	      latehalf[1] = gen_rtx (CONST_INT, VOIDmode,
+				     CONST_DOUBLE_LOW (operands[1]));
+	      operands[1] = gen_rtx (CONST_INT, VOIDmode,
+				     CONST_DOUBLE_HIGH (operands[1]));
+	    }
 #else /* HOST_WORDS_BIG_ENDIAN */
-	  latehalf[1] = gen_rtx (CONST_INT, VOIDmode,
-				 CONST_DOUBLE_HIGH (operands[1]));
-	  operands[1] = gen_rtx (CONST_INT, VOIDmode,
-				 CONST_DOUBLE_LOW (operands[1]));
+	    {
+	      latehalf[1] = gen_rtx (CONST_INT, VOIDmode,
+				     CONST_DOUBLE_HIGH (operands[1]));
+	      operands[1] = gen_rtx (CONST_INT, VOIDmode,
+				     CONST_DOUBLE_LOW (operands[1]));
+	    }
 #endif /* HOST_WORDS_BIG_ENDIAN */
 	}
     }

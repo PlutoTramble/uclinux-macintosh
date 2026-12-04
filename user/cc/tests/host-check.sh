@@ -26,6 +26,7 @@ mkdir -p $T/shim
 
 # the shim for the libc headers, as installed by build.sh
 { cat $LIBC/features.h; cat /build/gcc-features-shim.h; } > $T/shim/features.h
+cp /build/gcc-math.h $T/shim/math.h
 
 gcc -m32 -O -w /build/as.c -o $T/as-host || exit 1
 
@@ -79,6 +80,48 @@ for f in $TESTS/*.c; do
     fi
 done
 
+# the data bytes of an object as one hex string (objdump -s of .data)
+data_hex() {
+    m68k-elf-objdump -s -j .data $1 | awk '
+        { for (i = 2; i <= 5; i++) if (length($i) == 8 && $i ~ /^[0-9a-f]+$/) printf "%s", $i }'
+}
+
+# constants must reach the object as exact bits, whatever printf/strtod do
+# on the machine that runs cc1 (on the Mac the libc printf broke "%.20e",
+# so 1.5 was assembled as 1.18446744...)
+echo "== constants: exact bytes in .data"
+cat > $T/consts.c <<'EOF'
+double d = 1.5;
+float f = 2.25f;
+long long q = 0x123456789LL;
+EOF
+# 1.5 as a double, 2.25 as a float, then the long long: high word first
+want=3ff8000000000000401000000000000123456789
+if compile $T/consts.c consts && check_asm consts \
+   && [ "$(data_hex $T/consts.mine.o)" = "$want" ] \
+   && [ "$(data_hex $T/consts.ref.o)" = "$want" ]; then
+    echo "ok   double 1.5, float 2.25f, long long 0x123456789 ($want)"
+else
+    echo "FAIL constants: got $(data_hex $T/consts.mine.o) want $want"; fail=1
+fi
+
+# long long layout in the generated code: arguments are on the stack, the
+# high word at the lower address (libgcc, built by gcc 2.95, expects that)
+echo "== long long code"
+cat > $T/ll.c <<'EOF'
+int low(long long x) { return (int)x; }
+long long sh(long long x, int n) { return x >> n; }
+EOF
+if compile $T/ll.c ll \
+   && awk '/^_low:/ { f = 1; next } /^_sh:|^[A-Za-z_]*:$/ { f = 0 } f' $T/ll.s \
+      | grep -q 'move.l (12,fp),d0' \
+   && awk '/^_sh:/ { f = 1; next } /^_[a-z]*:$/ { f = 0 } f' $T/ll.s > $T/ll.sh.s \
+   && grep -q '___ashrdi3' $T/ll.sh.s && ! grep -q 'clr.l' $T/ll.sh.s; then
+    echo "ok   (int)long long reads the low word, the shift count is an int"
+else
+    echo "FAIL long long code"; cat $T/ll.s; fail=1
+fi
+
 # the compiler compiles its own sources: big, K&R, every construct
 echo "== large sources (gcc/*.c)"
 GINC="-I$G/cross -I$G/gen -I/gcc -I/gcc/config"
@@ -105,15 +148,20 @@ for l in crt0.o libc.a libm.a libgcc1.a libgcc.a; do cp $B/lib/$l $D/lib/; done
 # the headers as build.sh installs them
 cp -rL $LIBC/. $D/inc/
 cat /build/gcc-features-shim.h >> $D/inc/features.h
+cp /build/gcc-math.h $D/inc/math.h
 cp /gcc/gstdarg.h $D/lib/gcc/include/stdarg.h
 cp /gcc/gvarargs.h $D/lib/gcc/include/varargs.h
 cp /gcc/stddef.h $D/lib/gcc/include/stddef.h
 gcc -m32 -O -w -DCC_BINDIR=\"$D/bin\" -DCC_LIBDIR=\"$D/lib\" \
     -DCC_INCDIR=\"$D/inc\" -DCC_TMPDIR=\"$D/tmp\" /build/cc.c -o $D/cc || exit 1
 
-for n in hello float int64 libc multi; do
+for n in hello float int64 libc uconv libm fpio abi dconst multi string stdio stdlib fileio addrerr; do
     case $n in
+    float) srcs="$TESTS/float.c"; opts="-lm" ;;
     libc)  srcs="$TESTS/libc.c"; opts="-lm" ;;
+    uconv) srcs="$TESTS/uconv.c"; opts="-lm" ;;
+    libm)  srcs="$TESTS/libm.c"; opts="-lm" ;;
+    fpio)  srcs="$TESTS/fpio.c"; opts="-lm" ;;
     multi) srcs="$TESTS/multi_a.c $TESTS/multi_b.c"; opts="" ;;
     *)     srcs="$TESTS/$n.c"; opts="" ;;
     esac
@@ -125,6 +173,15 @@ for n in hello float int64 libc multi; do
         echo "FAIL $n"; head -20 $D/t_$n.err; fail=1
     fi
 done
+
+# the constant test without -O too (the loop above always uses -O)
+rm -f $D/t_dconst_noopt
+if $D/cc $TESTS/dconst.c -o $D/t_dconst_noopt 2> $D/t_dconst_noopt.err \
+   && [ "$(head -c 4 $D/t_dconst_noopt)" = bFLT ]; then
+    echo "ok   dconst without -O ($(wc -c < $D/t_dconst_noopt) bytes, bFLT)"
+else
+    echo "FAIL dconst without -O"; head -20 $D/t_dconst_noopt.err; fail=1
+fi
 
 # -c, -S and -E each stop at their stage and write exactly one file
 cd $D/tmp

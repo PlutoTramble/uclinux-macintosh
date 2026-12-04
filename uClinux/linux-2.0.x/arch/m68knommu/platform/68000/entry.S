@@ -141,8 +141,36 @@ LFORMATVEC	= 0x2E
 .globl SYMBOL_NAME(sys_fork), SYMBOL_NAME(sys_clone)
 .globl SYMBOL_NAME(ret_from_interrupt), SYMBOL_NAME(bad_interrupt)
 
+/*
+ * uclinux-mac-plus: the plain 68000 pushes a "group 0" frame for bus and
+ * address errors.  Unlike every other exception it has 8 extra bytes on
+ * top of the usual SR/PC:
+ *
+ *	 0(sp) - function code / access type (word)
+ *	 2(sp) - access address (long)
+ *	 6(sp) - instruction register (word)
+ *	 8(sp) - sr
+ *	10(sp) - pc
+ *
+ * The handlers below used to run SAVE_ALL on top of that, so pt_regs saw
+ * the instruction register as SR and decided every fault came from
+ * supervisor mode ("Bad trap from supervisor state" + panic).  Save the
+ * access address for the C code and drop the header, which leaves a
+ * normal 6 byte frame.
+ */
+#ifdef CONFIG_M68000
+#define GROUP0_FRAME					\
+	movel	%sp@(2),SYMBOL_NAME(m68k_fault_addr);	\
+	addql	#8,%sp
+#else
+#define GROUP0_FRAME
+#endif
+
+/* m68k_fault_addr is defined in kernel/traps.c */
+
 .text
 ENTRY(buserr)
+	GROUP0_FRAME
 	SAVE_ALL
 	moveq	#-1,%d0
 	movel	%d0,%sp@(LORIG_D0)	/* a -1 in the ORIG_D0 field */
@@ -175,6 +203,7 @@ ENTRY(trap)
 	jra	SYMBOL_NAME(ret_from_exception)
 
 ENTRY(trap3)
+	GROUP0_FRAME
 	SAVE_ALL
 	moveq	#-1,%d0
 	movel	%d0,%sp@(LORIG_D0)	/* a -1 in the ORIG_D0 field */

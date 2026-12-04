@@ -49,6 +49,8 @@ cp -rL "${UCLINUX_DIR}/lib/libc/include/." "${ROOTDIR}/usr/include/"
 rm -rf "${ROOTDIR}/usr/include/arm" "${ROOTDIR}/usr/include/or32" "${ROOTDIR}/usr/include/sparc"
 # GCC 1.42 only knows plain identifiers inside __attribute__ (( ))
 cat gcc-features-shim.h >> "${ROOTDIR}/usr/include/features.h"
+# the libc math.h declares nothing on a 68000 without FPU: sqrt() would be "int"
+cp gcc-math.h "${ROOTDIR}/usr/include/math.h"
 # GCC's own headers (stdarg.h and varargs.h are named gstdarg.h, gvarargs.h in the source)
 cp "${GCC_DIR}/gstdarg.h" "${ROOTDIR}/usr/lib/gcc/include/stdarg.h"
 cp "${GCC_DIR}/gvarargs.h" "${ROOTDIR}/usr/lib/gcc/include/varargs.h"

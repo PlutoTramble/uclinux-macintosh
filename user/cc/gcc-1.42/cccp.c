@@ -2724,6 +2724,11 @@ finclude (f, fname, op)
   long i;
   FILE_BUF *fp;			/* For input stack frame */
   int success = 0;
+  /* uclinux-mac-plus: the file contents live on the heap, not on the
+     stack.  The original alloca () kept every nested #include buffer on
+     the stack until the outermost file was done, which overflowed cpp's
+     small stack on uClinux (e.g. libc.c pulls in 130 KB of headers).  */
+  U_CHAR *filebuf = 0;
 
   CHECK_DEPTH (return;);
 
@@ -2738,7 +2743,7 @@ finclude (f, fname, op)
   fp->if_stack = if_stack;
 
   if (S_ISREG (st_mode)) {
-    fp->buf = (U_CHAR *) alloca (st_size + 2);
+    fp->buf = filebuf = (U_CHAR *) xmalloc (st_size + 2);
     fp->bufp = fp->buf;
 
     /* Read the file contents, knowing that st_size is an upper bound
@@ -2755,8 +2760,7 @@ finclude (f, fname, op)
   }
   else {
     /* Cannot count its file size before reading.
-       First read the entire file into heap and
-       copy them into buffer on stack. */
+       Read the entire file into a growing heap buffer.  */
 
     U_CHAR *bufp;
     U_CHAR *basep;
@@ -2780,11 +2784,9 @@ finclude (f, fname, op)
 	  bufp = basep + st_size;	/* May have moved */
 	}
     }
-    fp->buf = (U_CHAR *) alloca (st_size + 2);
+    fp->buf = filebuf = basep;
     fp->bufp = fp->buf;
-    bcopy (basep, fp->buf, st_size);
     fp->length = st_size;
-    free (basep);
   }
 
   /* Make sure data ends with a newline.  And put a null after it.  */
@@ -2805,6 +2807,9 @@ finclude (f, fname, op)
   output_line_command (&instack[indepth], op, 0, leave_file);
 
 nope:
+
+  if (filebuf)
+    free (filebuf);
 
   if (!success)
     perror_with_name (fname);

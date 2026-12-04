@@ -37,7 +37,7 @@ make -s -f /build/gcc.mk SRC=/gcc OUT=$B/gcc CCC=m68k-elf-gcc CINCS="$INCS" CLDF
 cp $B/gcc/cross/cc1 $B/gcc/cross/cpp $B/bin/
 # cc1 uses alloca for big per-function structures: 64 KB stack to start with
 m68k-elf-flthdr -s 65536 $B/bin/cc1 >/dev/null
-m68k-elf-flthdr -s 16384 $B/bin/cpp >/dev/null
+m68k-elf-flthdr -s 32768 $B/bin/cpp >/dev/null
 echo "== cc1 and cpp for the Mac (the whole binary is loaded into RAM)"
 m68k-elf-size $B/gcc/cross/cc1.gdb $B/gcc/cross/cpp.gdb
 ls -l $B/bin/cc1 $B/bin/cpp

@@ -1,0 +1,53 @@
+Subject: [PATCH 2/4] stdio2/scanf.c: accept 0x / 0X in front of %x input
+
+C says that %x (and %X) read an optionally 0x or 0X prefixed hexadecimal
+number.  This scanf only did that for %i, so
+
+    sscanf("0x1f", "%x", &n)
+
+stored 0 and left "x1f" in the input (a following %c then read the 'x').
+
+For %x/%X a leading 0 is now handled like it is for %i: the next character
+is read, an 'x' or 'X' is skipped, and anything else goes on as a digit
+(so "0", "0g" and "0f" still work).  After the x the next character is a
+hex digit or the number ends as 0, so "0xg" gives 0 and leaves "g".
+%i is not changed.
+
+Covered by: user/cc/tests/stdio.c (run on the Mac) and
+user/cc/tests/libc-patch-check (run at build time against glibc).
+
+Applied to a copy of uClinux/lib/libc by user/cc/build-libc.sh; the sources
+in uClinux/ are not changed.  Affects libc.a and libm.a (the float scanf).
+---
+--- a/libc/stdio2/scanf.c
++++ b/libc/stdio2/scanf.c
+@@ -322,6 +322,29 @@
+ 		  goto done;
+ 	    }
+ 
++	    /* %x accepts an optional 0x / 0X prefix, like %i does */
++	    if (base == 16 && c == '0' && (*fmt == 'x' || *fmt == 'X'))
++	    {
++	       usedcnt++;
++	       c = getc(fp);
++	       if (c < 1)
++		  goto savnum;
++	       if ((c != 'x')
++		   && (c != 'X'))
++	       {
++		  digits[16] = '\0';
++		  goto zeroin;
++	       }
++	       /* after the x: a hex digit goes on, anything else leaves the
++		  number as 0 (the 0x has been used up) */
++	       usedcnt++;
++	       c = getc(fp);
++	       if (c < 1)
++		  goto savnum;
++	       digits[16] = '\0';
++	       goto zeroin;
++	    }
++
+ 	    digits[base] = '\0';
+ 	    p = ((unsigned char *)
+ 		 strchr(digits, toupper(c)));

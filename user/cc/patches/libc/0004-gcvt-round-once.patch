@@ -1,0 +1,118 @@
+Subject: [PATCH 4/4] math/gcvt.c: round once, so a carry cannot overflow the text
+
+printf ("%f") formats through gcvt (value, digits, buffer).  gcvt counted the
+digits of the integer part before rounding, so a value that rounds up to
+one more digit wrote past the start of the text:
+
+    printf ("%.2f", 99.999)    printed "00.00" (the '1' went to buf[-1])
+    printf ("%.0f", 3.7)       wrote the last digit in front of the buffer
+
+The value is now scaled to an integer with the wanted decimals and rounded
+once (z = f * 10**ndigit + 0.5); the integer part and the decimals are z
+divided by and modulo 10**ndigit, so a carry is part of the integer and the
+length of the text is known before it is written.  ndigit is limited to 19
+(10**19 is the largest power of ten in an unsigned long long) and a number
+that is too big to scale loses decimals instead of overflowing.  The result
+with no decimals has no decimal point.
+
+Covered by: user/cc/tests/fpio.c (run on the Mac).
+
+Applied to a copy of uClinux/lib/libc by user/cc/build-libc.sh; the sources
+in uClinux/ are not changed.
+---
+--- a/libc/math/gcvt.c
++++ b/libc/math/gcvt.c
+@@ -11,58 +11,53 @@
+ 
+ char * gcvt(double f, size_t ndigit, char * buf)
+ {
+-  int i;
+-  unsigned long long z,k;
+-  int exp = 0;
++  int i, nint;
++  unsigned long long z,k,p10;
+   char *c = buf;
+-  double f2,t,scal;
++  double scal;
+   int   sign = 0;
+ 
+   if((int)ndigit == -1)
+     ndigit = 5;
+ 
+-  /* Unsigned long long only allows for 20 digits of precision
+-   * which is already more than double supports, so we limit the
+-   * digits to this.  long double might require an increase if it is ever
+-   * implemented.
++  /* The number is scaled to an integer with ndigit decimals and rounded
++   * once, so a carry (99.999 -> 100.00) is part of the integer and the
++   * number of digits is known before anything is written.  An unsigned
++   * long long holds 10**19 at most.
+    */
+-  if (ndigit > 20)
+-	  ndigit = 20;
+-  
++  if (ndigit > 19)
++	  ndigit = 19;
++
+   if (f < 0.0) {
+     sign = 1;
+     f = -f;
+-	 buf++;
+   }
+ 
+   scal = 1;
+   for (i=ndigit; i>0; i--)
+ 	  scal *= 10;
+-  k = f + 0.1 / scal;
+-  f2 = f - k;
+-  if (!f) {
+-    PSH('0');
+-    if(ndigit > 0)
+-      PSH('.');
+-    for (i=0;i<ndigit;i++)
+-      PSH('0');
+-  	   PSH(0);
+-  	 return c;
++  /* a value too big to scale loses decimals instead of overflowing */
++  while (ndigit > 0 && f * scal >= 1.0e19) {
++	  ndigit--;
++	  scal /= 10;
+   }
+ 
+-  i = 1;
+-  while (f >= 10.0) {
+-  	f /= 10.0;
+-  	i++;
+-  }
++  p10 = 1;
++  for (i=ndigit; i>0; i--)
++	  p10 *= 10;
++  z = f * scal + 0.5;
++  k = z / p10;			/* integer part */
++  z = z % p10;			/* decimals */
++
++  nint = 1;
++  for (p10 = k; p10 >= 10; p10 /= 10)
++	  nint++;
+ 
+-  buf += i + ndigit + 1; 	
++  buf += sign + nint + (ndigit > 0 ? ndigit + 1 : 0);
+ 
+   PSH1(0);
+ 
+-  if(ndigit > 0) {	
+-	  t = f2 * scal;
+-	 z = t + 0.5;
++  if(ndigit > 0) {
+     for (i = 0;i < ndigit;i++)
+     {
+       PSH1('0'+ (z % 10));
+@@ -70,8 +65,6 @@
+     }
+     PSH1('.');
+   }
+-  else
+-    PSH1(0);
+ 
+   do {
+     PSH1('0'+ (k % 10));

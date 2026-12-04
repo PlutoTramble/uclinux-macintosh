@@ -66,11 +66,16 @@ static inline void console_verbose(void)
 extern void die_if_kernel(char *,struct pt_regs *,int);
 asmlinkage void trap_c(int vector, struct frame *fp);
 
+/* uclinux-mac-plus: access address saved by buserr/trap3 in the 68000
+   entry.S (stays 0 on platforms that don't record it) */
+unsigned long m68k_fault_addr;
+
 asmlinkage void buserr_c(struct frame *fp)
 {
 #if 1
 	extern void dump(struct pt_regs *fp);
-	printk("%s(%d): BUSS ERROR TRAP\n", __FILE__, __LINE__);
+	printk("%s(%d): BUSS ERROR TRAP, address=%08lx\n", __FILE__, __LINE__,
+	       m68k_fault_addr);
 	dump((struct pt_regs *) fp);
 #endif
 
@@ -97,6 +102,8 @@ void bad_super_trap (int vector, struct frame *fp)
   }
 
   printk ("KERNEL: Bad trap from supervisor state, vector=%d\n", vector);
+  if (vector == VEC_BUSERR || vector == VEC_ADDRERR)
+    printk ("KERNEL: fault address=%08lx\n", m68k_fault_addr);
   dump((struct pt_regs *) fp);
   panic ("Trap from supervisor state");
 }
@@ -122,6 +129,9 @@ asmlinkage void trap_c(int vector, struct frame *fp)
 	/* send the appropriate signal to the user program */
 	switch (vector) {
 	    case VEC_ADDRERR:
+		printk("%s(%d): address error at pc=%08lx, address=%08lx\n",
+		       current->comm, current->pid, fp->ptregs.pc,
+		       m68k_fault_addr);
 		sig = SIGBUS;
 		break;
 	    case VEC_BUSERR:

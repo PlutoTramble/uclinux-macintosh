@@ -27,6 +27,13 @@ the Free Software Foundation, 675 Mass Ave, Cambridge, MA 02139, USA.  */
 
 #include "tm-m68k.h"
 
+/* uclinux-mac-plus: the most significant word of a long long comes first
+   (word 0, the lower address / lower register).  tm-m68k.h leaves this
+   undefined, so GCC 1.42 took word 0 as the LOW word and (int) of a long
+   long read the high half.  libgcc, libc and gcc1compat (built by gcc 2.95)
+   all keep the high word first, so GCC 1.42 has to agree with them.  */
+#define WORDS_BIG_ENDIAN
+
 /* Plain 68000: no 68020 insns, no 68881.  See tm-m68k.h.  */
 #define TARGET_DEFAULT 0
 
@@ -171,8 +178,25 @@ the Free Software Foundation, 675 Mass Ave, Cambridge, MA 02139, USA.  */
 #define ASM_OUTPUT_REG_POP(FILE,REGNO)  \
   fprintf (FILE, "\tmove.l (sp)+,%s\n", reg_names[REGNO])
   
+/* uclinux-mac-plus: write a double as its two 32-bit words in hex, never as
+   decimal text.  cc1 running on the Mac used printf ("%.20e"), and the libc
+   there overflows past 19 digits, so 1.5 came out as 1.18446744...  The
+   target is big endian, so the word with the sign and exponent comes first;
+   that is w[0] on a big endian host (the Mac) and w[1] on the i386 host
+   copy of cc1.  */
+#ifdef HOST_WORDS_BIG_ENDIAN
 #define ASM_OUTPUT_DOUBLE(FILE,VALUE)  \
-  fprintf (FILE, "\t.double 0d%.20e\n", (VALUE))
+do { union { double d; unsigned long w[2]; } tem;			\
+     tem.d = (VALUE);							\
+     fprintf (FILE, "\t.long 0x%08lx,0x%08lx\n", tem.w[0], tem.w[1]);	\
+   } while (0)
+#else
+#define ASM_OUTPUT_DOUBLE(FILE,VALUE)  \
+do { union { double d; unsigned long w[2]; } tem;			\
+     tem.d = (VALUE);							\
+     fprintf (FILE, "\t.long 0x%08lx,0x%08lx\n", tem.w[1], tem.w[0]);	\
+   } while (0)
+#endif
 
 #define ASM_OUTPUT_SKIP(FILE,SIZE)  \
   fprintf (FILE, "\t.space %u\n", (SIZE))
@@ -201,10 +225,8 @@ the Free Software Foundation, 675 Mass Ave, Cambridge, MA 02139, USA.  */
       union { float f; int i; } u1;					\
       u.i[0] = CONST_DOUBLE_LOW (X); u.i[1] = CONST_DOUBLE_HIGH (X);	\
       u1.f = u.d;							\
-      if (CODE == 'f')							\
-        fprintf (FILE, "#0f%.9e", u1.f);				\
-      else								\
-        fprintf (FILE, "#0x%x", u1.i); }				\
+      /* uclinux-mac-plus: always the raw bits, never decimal text */	\
+      fprintf (FILE, "#0x%x", u1.i); }				\
   else if (GET_CODE (X) == CONST_DOUBLE && GET_MODE (X) != DImode)	\
     { union { double d; int i[2]; } u;					\
       u.i[0] = CONST_DOUBLE_LOW (X); u.i[1] = CONST_DOUBLE_HIGH (X);	\

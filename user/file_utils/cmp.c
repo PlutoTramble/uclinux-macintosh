@@ -34,40 +34,46 @@ int main(int argc, char **argv)
 	char		*bp2;
 	struct	stat	statbuf1;
 	struct	stat	statbuf2;
+	int		silent = 0;
+
+	if ((argc > 1) && (strcmp(argv[1], "-s") == 0)) {
+		silent = 1;
+		argc--;
+		argv++;
+	}
 
 	if (argc < 3) goto usage;
 
 	if (stat(argv[1], &statbuf1) < 0) {
-		perror(argv[1]);
+		if (!silent) perror(argv[1]);
 		return 2;
 	}
 
 	if (stat(argv[2], &statbuf2) < 0) {
-		perror(argv[2]);
+		if (!silent) perror(argv[2]);
 		return 2;
 	}
 
 	if ((statbuf1.st_dev == statbuf2.st_dev) &&
 		(statbuf1.st_ino == statbuf2.st_ino))
 	{
-		errmsg("Files are links to each other\n");
 		return 0;
 	}
 
 	if (statbuf1.st_size != statbuf2.st_size) {
-		errmsg("Files are different sizes\n");
+		if (!silent) errmsg("Files are different sizes\n");
 		return 1;
 	}
 
 	fd1 = open(argv[1], 0);
 	if (fd1 < 0) {
-		perror(argv[1]);
+		if (!silent) perror(argv[1]);
 		return 2;
 	}
 
 	fd2 = open(argv[2], 0);
 	if (fd2 < 0) {
-		perror(argv[2]);
+		if (!silent) perror(argv[2]);
 		close(fd1);
 		return 2;
 	}
@@ -78,28 +84,27 @@ int main(int argc, char **argv)
 
 		cc1 = read(fd1, buf1, sizeof(buf1));
 		if (cc1 < 0) {
-			perror(argv[1]);
+			if (!silent) perror(argv[1]);
 			return 2;
 		}
 
 		cc2 = read(fd2, buf2, sizeof(buf2));
 		if (cc2 < 0) {
-			perror(argv[2]);
+			if (!silent) perror(argv[2]);
 			return 2;
 		}
 
 		if ((cc1 == 0) && (cc2 == 0)) {
-			errmsg("Files are identical\n");
 			return 0;
 		}
 
 		if (cc1 < cc2) {
-			errmsg("First file is shorter than second\n");
+			if (!silent) errmsg("First file is shorter than second\n");
 			return 1;
 		}
 
 		if (cc1 > cc2) {
-			errmsg("Second file is shorter than first\n");
+			if (!silent) errmsg("Second file is shorter than first\n");
 			return 1;
 		}
 
@@ -113,15 +118,17 @@ int main(int argc, char **argv)
 		while (*bp1++ == *bp2++)
 			pos++;
 
-		errmsg("Files differ at byte position ");
-		p = ltoa(pos+1);
-		errstr(p);
-		errmsg("\n");
+		if (!silent) {
+			errmsg("Files differ at byte position ");
+			p = ltoa(pos+1);
+			errstr(p);
+			errmsg("\n");
+		}
 		return 1;
 	}
 	return 0;
 
 usage:
-	errmsg("usage: cmp file1 file2\n");
+	errmsg("usage: cmp [-s] file1 file2\n");
 	return 1;
 }

@@ -57,6 +57,11 @@ GEN = $(OUT)/gen
 HOSTD = $(OUT)/host
 CROSSD = $(OUT)/cross
 
+# uclinux-mac-plus: every object depends on the compiler's headers, so that a
+# change in config/tm-uclinux.h & co. rebuilds cc1/cpp (it did not before, and
+# a stale cc1 kept the old output code).
+HDRS = $(wildcard $(SRC)/*.h $(SRC)/config/*.h)
+
 INSN_H = insn-config.h insn-flags.h insn-codes.h
 INSN_C = insn-emit.c insn-recog.c insn-extract.c insn-peep.c insn-output.c
 
@@ -88,7 +93,7 @@ $(GEN)/aux-output.c $(CROSSD)/aux-output.c: $(SRC)/config/out-m68k.c
 	cp $< $@
 
 # ---- generators: always built for the host ------------------------------
-$(GEN)/%.o: $(SRC)/%.c $(GEN)/config.h $(GEN)/tm.h
+$(GEN)/%.o: $(SRC)/%.c $(GEN)/config.h $(GEN)/tm.h $(HDRS)
 	$(HCC) $(HCFLAGS) -I$(GEN) $(INC) -c $< -o $@
 
 GEN_PROGS = $(addprefix $(GEN)/,$(GENS))
@@ -116,7 +121,7 @@ GENERATED = $(addprefix $(GEN)/,$(INSN_H) $(INSN_C)) $(GEN)/aux-output.c
 
 # ---- host cc1-host / cpp-host --------------------------------------------
 # config.h and tm.h are found in $(GEN); the insn-* files are in $(GEN) too.
-$(HOSTD)/%.o: $(SRC)/%.c $(GENERATED)
+$(HOSTD)/%.o: $(SRC)/%.c $(GENERATED) $(HDRS)
 	@mkdir -p $(HOSTD)
 	$(HCC) $(HCFLAGS) $(EXTRA) -I$(GEN) $(INC) -c $< -o $@
 
@@ -127,7 +132,7 @@ $(HOSTD)/hostcompat.o: hostcompat.c
 	@mkdir -p $(HOSTD)
 	$(HCC) $(HCFLAGS) -c $< -o $@
 
-$(HOSTD)/%.o: $(GEN)/%.c $(GENERATED)
+$(HOSTD)/%.o: $(GEN)/%.c $(GENERATED) $(HDRS)
 	@mkdir -p $(HOSTD)
 	$(HCC) $(HCFLAGS) -I$(GEN) $(INC) -c $< -o $@
 
@@ -138,19 +143,47 @@ $(HOSTD)/cpp-host: $(addprefix $(HOSTD)/,$(addsuffix .o,$(CPP_OBJS))) $(HOSTD)/h
 	$(HCC) $(HCFLAGS) -o $@ $^
 
 # ---- cross cc1 / cpp for the Mac -------------------------------------------
-# $(CROSSD) comes first so that its config.h (xm-m68k.h) is used and not the
-# host one; the insn-* files do not depend on it.
-$(CROSSD)/%.o: $(SRC)/%.c $(GENERATED) $(CROSSD)/config.h $(CROSSD)/tm.h
+# The Mac cc1 is *hosted* on a big endian 68000 and needs config.h = xm-m68k.h
+# (HOST_WORDS_BIG_ENDIAN: out-m68k.c:output_move_double depends on it).
+# "-I$(CROSSD)" is not enough for the generated sources: a quoted #include is
+# searched in the directory of the including file first, so insn-output.c
+# compiled from $(GEN) got $(GEN)/config.h (xm-i386.h) and its own copy of
+# aux-output.c, and every immediate double constant had its words swapped.
+# So the generated sources are copied to $(CROSSD) and compiled from there.
+CROSS_COPIES = $(addprefix $(CROSSD)/,$(INSN_C)) $(CROSSD)/aux-output.c
+CROSS_GENERATED = $(CROSS_COPIES) $(addprefix $(GEN)/,$(INSN_H))
+CROSS_CPPFLAGS = $(CCFLAGS) -I$(CROSSD) -I$(GEN) $(INC) $(CINCS)
+
+$(addprefix $(CROSSD)/,$(INSN_C)): $(CROSSD)/%: $(GEN)/%
+	@mkdir -p $(CROSSD)
+	cp $< $@
+
+$(CROSSD)/%.o: $(SRC)/%.c $(CROSS_GENERATED) $(CROSSD)/config.h $(CROSSD)/tm.h $(HDRS)
 	$(CCC) $(CCFLAGS) $(EXTRA) -I$(CROSSD) -I$(GEN) $(INC) $(CINCS) -c $< -o $@
 
-$(CROSSD)/%.o: $(GEN)/%.c $(GENERATED) $(CROSSD)/config.h $(CROSSD)/tm.h
+$(CROSSD)/%.o: $(CROSSD)/%.c $(CROSS_GENERATED) $(CROSSD)/config.h $(CROSSD)/tm.h $(HDRS)
 	$(CCC) $(CCFLAGS) -I$(CROSSD) -I$(GEN) $(INC) $(CINCS) -c $< -o $@
+
+# Build guard: every cc1 source that includes config.h must see the big endian
+# host configuration.
+$(CROSSD)/host-config.ok: $(CROSS_COPIES) $(CROSSD)/config.h $(CROSSD)/tm.h $(HDRS)
+	@for o in $(CC1_OBJS); do \
+	  f=$(CROSSD)/$$o.c; [ -f $$f ] || f=$(SRC)/$$o.c; \
+	  grep -q 'config\.h' $$f || continue; \
+	  if ! $(CCC) $(CROSS_CPPFLAGS) -E -dM $$f 2>/dev/null | grep -q '^#define HOST_WORDS_BIG_ENDIAN'; then \
+	    echo "gcc.mk: ERROR: $$f is not compiled with the Mac host configuration" >&2; \
+	    echo "gcc.mk: ERROR: (xm-m68k.h): HOST_WORDS_BIG_ENDIAN is not defined, probably xm-i386.h was picked." >&2; \
+	    echo "gcc.mk: ERROR: The Mac cc1 would swap the words of every double constant." >&2; \
+	    exit 1; \
+	  fi; \
+	done
+	touch $@
 
 $(CROSSD)/gcc-compat.o: $(HERE)/gcc-compat.c
 	@mkdir -p $(CROSSD)
 	$(CCC) $(CCFLAGS) $(CINCS) -c $< -o $@
 
-$(CROSSD)/cc1: $(addprefix $(CROSSD)/,$(addsuffix .o,$(CC1_OBJS))) $(CROSSD)/gcc-compat.o
+$(CROSSD)/cc1: $(addprefix $(CROSSD)/,$(addsuffix .o,$(CC1_OBJS))) $(CROSSD)/gcc-compat.o | $(CROSSD)/host-config.ok
 	$(CCC) $(CCFLAGS) $(CLDFLAGS) -o $@ $^ $(CLDLIBS)
 
 $(CROSSD)/cpp: $(addprefix $(CROSSD)/,$(addsuffix .o,$(CPP_OBJS)))
