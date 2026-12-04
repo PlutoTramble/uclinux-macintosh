@@ -271,6 +271,8 @@ struct kbdiacr accent_table[MAX_DIACR] = {
 
 unsigned int accent_table_size = 68;
 
+extern unsigned long machine_info_from_bootloader;
+
 int setkeycode(unsigned int scancode, unsigned int keycode) {
     return -EOPNOTSUPP;
 }
@@ -324,6 +326,7 @@ static inline void queue_send(struct mac_keyb *keyb, register u_char cmd) {
 void mac_keyb_init(void) {
 	//printk("keyb init!\n");
     static u_char numlock_done = 0;
+	u_char is_mac_plus = (((machine_info_from_bootloader >> 16) & 0xFFFF) == 0x0075);
     if (!numlock_done) {
         int i;
         numlock_done = 1;
@@ -333,6 +336,15 @@ void mac_keyb_init(void) {
             kbd_table[i].default_ledflagstate |= 1 << VC_NUMLOCK;
         }
     }
+	if (!is_mac_plus)
+	{
+		static u_char adb_started = 0;
+		if (!adb_started) {
+			adb_started = 1;
+			mac_adb_init();
+		}
+		return;
+	}
     keypad_prefix = 0;
     MAC_VIA_IER = 0x80 | MAC_VIA_INT_KBRDY | MAC_VIA_INT_KBDAT | MAC_VIA_INT_KBCLK;
     the_keyb.initialized = 0;

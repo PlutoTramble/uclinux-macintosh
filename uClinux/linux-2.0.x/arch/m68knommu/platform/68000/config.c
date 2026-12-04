@@ -72,6 +72,8 @@ extern void mac_keyb_int_handler(void);
 extern void fbcon_vbl_handler(int irq, struct pt_regs *fp, void *dummy);
 
 extern void mac_sound_vblank(void);
+extern void mac_adb_interrupt(void);
+extern void mac_adb_vbl(void);
 #endif
 
 void config_M68000_irq(void);
@@ -151,9 +153,12 @@ static void via_interrupt(int irq, void *dev_id, struct pt_regs *regs) {
 
     // call interrupt handler based on interrupt flags
 
-    if (flag & MAC_VIA_INT_KBRDY && is_mac_plus) {
+    if (flag & MAC_VIA_INT_KBRDY) {
         // keyboard ready interrupt, placed before everything else since keyboard timings are fucky and we want it prioritized
-        mac_keyb_int_ready();
+        if (is_mac_plus)
+            mac_keyb_int_ready();
+        else
+            mac_adb_interrupt();
     }
 
     if (flag & MAC_VIA_INT_VBLANK) {
@@ -162,6 +167,8 @@ static void via_interrupt(int irq, void *dev_id, struct pt_regs *regs) {
         fbcon_vbl_handler(irq, regs, dev_id);
         if (is_mac_plus)
             mac_keyb_send_queue();
+        else
+            mac_adb_vbl();
     }
 
     /*if (flag & MAC_VIA_INT_KBCLK) {
@@ -257,7 +264,7 @@ BSP_sched_init(void (*timer_routine)(int, void *, struct pt_regs *))
     request_irq(MAC_INT_NUM_VIA_SCC - VEC_SPUR,
                 via_scc_interrupt, IRQ_FLG_LOCK, "via-and-scc", NULL);
 
-    printk("Mac Plus support (C) 2022, 2024 velleda\n");
+    printk("Macintosh support (C) 2022, 2024 velleda, 2026 PlutoTramble\n");
 #endif
 }
 
