@@ -38,6 +38,12 @@ user/cc/gcc.mk builds, from this unmodified source:
 The generators (genconfig ...) run on the host.  The usual `configure'
 symbolic links (tm.h, config.h, md, aux-output.c) are replaced by files in
 the build directory.  See user/cc/build-in-container.sh.
+The generated insn-*.c files are copied to the cross build directory and
+compiled from there, so that the Mac cc1 sees config.h = xm-m68k.h
+(HOST_WORDS_BIG_ENDIAN): a quoted #include looks in the source file's own
+directory first, and out-m68k.c:output_move_double would otherwise swap the
+two words of every immediate double constant.  gcc.mk checks this and fails
+the build if HOST_WORDS_BIG_ENDIAN is not defined.
 
 Usage notes
 -----------
@@ -47,3 +53,6 @@ Usage notes
 * GCC 1.42 does not know __restrict, __restrict__ and __extension__; the
   cc driver passes -D shims for them.
 * `-g' is not supported: DBX output is disabled in tm-uclinux.h.
+cc1 reads every floating point literal with atof.  The cross build links
+user/cc/gcc-compat.c, whose atof accumulates 19 digits exactly: the uC-libc
+strtod read 9223372036854775808.0 one bit off.

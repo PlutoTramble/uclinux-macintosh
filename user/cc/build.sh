@@ -8,6 +8,7 @@
 #   /usr/lib/{crt0.o,libc.a,libm.a,libgcc1.a,libgcc.a}
 #   /usr/lib/gcc/include/{stdarg.h,varargs.h,stddef.h}   /usr/lib/gcc/tests
 #   /usr/include
+#   /usr/share/doc/cc/cc-guide.txt   /usr/man/man1/cc.1   (user guide, from doc/)
 
 set -e
 
@@ -57,5 +58,10 @@ cp "${GCC_DIR}/gvarargs.h" "${ROOTDIR}/usr/lib/gcc/include/varargs.h"
 cp "${GCC_DIR}/stddef.h" "${ROOTDIR}/usr/lib/gcc/include/stddef.h"
 # the on-Mac tests: sh /usr/lib/gcc/tests/run.sh
 cp tests/*.c tests/*.expected tests/run.sh "${ROOTDIR}/usr/lib/gcc/tests/"
+
+# the documentation: more /usr/share/doc/cc/cc-guide.txt, man cc
+mkdir -p "${ROOTDIR}/usr/share/doc/cc" "${ROOTDIR}/usr/man/man1"
+cp doc/cc-guide.txt "${ROOTDIR}/usr/share/doc/cc/cc-guide.txt"
+cp doc/cc.1 "${ROOTDIR}/usr/man/man1/cc.1"
 
 chmod 755 "${ROOTDIR}"/usr/bin/{cc,cc1,cpp,as,ld}

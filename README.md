@@ -20,6 +20,11 @@ If you choose to emulate, you'll need to use an emulator that supports the Macin
 Unfortunately, Mini vMac won't work because it doesn't emulate the Mac's SCSI controller
 
 
+## C compiler on the Mac
+The disk image includes a C compiler that runs on the Mac itself (GCC 1.42, with its own assembler and linker): `cc hello.c -o hello`.
+The documentation is on the disk after building: `more /usr/share/doc/cc/cc-guide.txt` for the full guide, `man cc` for the short reference, and `sh /usr/lib/gcc/tests/run.sh` for the test suite.
+The sources of the guide are in `user/cc/doc/`.
+
 ## what works
 - framebuffer
 - keyboard

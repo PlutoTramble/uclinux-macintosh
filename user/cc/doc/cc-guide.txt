@@ -1,0 +1,317 @@
+C COMPILER FOR THE MACINTOSH PLUS
+=================================
+
+This disk carries a C compiler that runs on the Mac itself.  It is GNU CC
+1.42 (a 1980s compiler) with a small assembler, linker and driver written
+for this system.  It produces programs for the 68000 that run under
+uClinux on the Mac Plus.
+
+This file is /usr/share/doc/cc/cc-guide.txt.  Read it with:
+
+    more /usr/share/doc/cc/cc-guide.txt
+
+A short reference is also available as:  man cc
+
+
+1. QUICK START
+--------------
+
+Write a program with vi, compile it, run it:
+
+    cd /var/tmp
+    vi hello.c
+    cc hello.c -o hello
+    ./hello
+
+hello.c:
+
+    #include <stdio.h>
+
+    int main(void)
+    {
+        printf("hello world\n");
+        return 0;
+    }
+
+Without -o the program is called a.out.  Compiling is slow: a 68000 at
+8 MHz does all the work, and every stage of the compiler starts, runs and
+writes a temporary file to /var/tmp before the next one starts (see
+section 5).
+
+
+2. THE cc COMMAND
+-----------------
+
+    cc [-c] [-S] [-E] [-o out] [-O[n]] [-I dir] [-D name[=val]]
+       [-U name] [-L dir] [-l name] [-s stack] [-v] files...
+
+Each file is handled by what its name ends with:
+
+    file.c      C source: preprocess, compile, assemble
+    file.i      already preprocessed C: compile, assemble
+    file.s      assembly source: assemble
+    file.o      object file: link it
+    file.a      archive (see ar): link it
+
+Options:
+
+    -c          stop after assembling: write file.o for each .c or .s
+    -S          stop after compiling: write file.s for each .c
+    -E          only preprocess: print the result on standard output
+    -o out      name of the output file (default a.out; with -c, -S or -E
+                it needs a single input file)
+    -O, -On     optimise.  Any level other than 0 does the same thing:
+                it switches on the optimiser of GCC 1.42.  -O0 is off.
+    -I dir      look for #include files in dir first
+    -D name     define a macro (-D name=value to give it a value)
+    -U name     undefine a macro
+    -L dir      look for libraries in dir (also searched: /usr/lib)
+    -l name     link with libname.a  (-lm links the math library)
+    -s stack    stack size of the program, in bytes (default 16384)
+    -v          print the command of each stage; keeps the temporary files
+
+-g, -w, -W..., -f..., -m..., -pedantic and -ansi are accepted and
+ignored, so build scripts written for other compilers keep working.
+There is no debugger and no debug information.
+
+The program is always linked with the startup code /usr/lib/crt0.o and
+with libc, followed by two helper libraries for what the 68000 lacks
+(multiplication of 64 bit values, floating point and so on).  You never
+need to name them.
+
+Macros that are always defined:
+
+    mc68000  __mc68000__  __m68k__  linux  __linux__  unix  __uClinux__
+    EMBED
+
+so code can tell it is built for this system with, for example,
+"#ifdef __m68k__".
+
+Header files are searched in the directories given with -I, then in
+/usr/lib/gcc/include (stdarg.h, varargs.h, stddef.h of the compiler) and
+/usr/include (the C library).
+
+
+3. PROGRAMS WITH SEVERAL FILES
+------------------------------
+
+Give all the files to cc:
+
+    cc main.c util.c -o prog
+
+or compile them one by one and link the objects.  Only the files that
+changed need compiling again:
+
+    cc -c util.c
+    cc -c main.c
+    cc main.o util.o -o prog
+
+There is no make on this disk.  A shell script does the same job:
+
+    #!/bin/sh
+    set -e
+    for f in main util
+    do
+        cc -c $f.c
+    done
+    cc main.o util.o -o prog
+
+A set of objects can be collected in a library with ar and linked as
+libname.a (cc ... -L. -lname) or by giving the .a file by name.
+
+The stages can also be run by hand:
+
+    cpp -nostdinc -I/usr/include file.c file.i     preprocess
+    cc1 file.i -quiet -o file.s                    compile
+    as -o file.o file.s                            assemble
+    ld -o prog /usr/lib/crt0.o file.o -lc -lgcc1 -lgcc   link
+
+cc -v shows the exact commands.
+
+
+4. MATH
+-------
+
+The 68000 of the Mac Plus has no floating point unit.  float and double
+work, but each operation is a call into a software library: expect
+programs that use them heavily to be slow.  Integer code is much faster.
+
+To use the math functions:
+
+  * put  #include <math.h>  at the top of the program, and
+  * link with -lm:  cc prog.c -o prog -lm
+
+The #include is not optional.  This compiler assumes that a function it
+has not seen declared returns int.  Without the prototypes of math.h,
+sqrt(2.0) returns half of its result and everything printed after it is
+garbage.
+
+math.h on this disk declares, all taking and returning double:
+
+    sin cos tan asin acos atan atan2  sinh cosh tanh asinh acosh atanh
+    exp exp2 exp10 expm1  log log2 log10 log1p  pow powi sqrt cbrt hypot
+    ceil floor round fabs fmod modf frexp ldexp  isnan isfinite signbit
+
+and the constants M_PI, M_E, M_SQRT2, M_LN2 and the other usual ones.
+HUGE_VAL is the largest finite double, not infinity.
+
+There are no float versions (sinf and so on) and no long double
+versions.  Integer-only code (including long long, which is 64 bits) does
+not need the math library.
+
+Printing and reading doubles:
+
+    printf("%f %e %g\n", x, x, x);        works
+    printf("%.2f\n", x);                  works
+    sscanf(s, "%lf", &d); atof(s);        works, exponents included
+
+Reading a number with more than about 19 significant digits is not exact.
+
+
+5. MEMORY AND DISK
+------------------
+
+The Mac Plus has at most 4 MB of RAM and there is no MMU: no swap, no
+virtual memory, and a process that needs more memory than there is free
+does not get it.
+
+cc runs one stage at a time, so only the biggest stage must fit in RAM:
+cc1, the compiler proper, grows with the size of the function it is
+compiling.  Hints:
+
+  * Keep source files small (a few hundred lines) and functions short.
+  * If a stage dies you see a message such as
+        cc: /usr/bin/cc1 killed by SIGSEGV (out of memory?)
+    Run "free" to see how much memory is left, stop other programs, split
+    the file.
+  * Programs get a 16 KB stack.  A program with deep recursion or big local
+    arrays can crash: link it with a larger stack, for example
+    "cc prog.c -o prog -s 65536", and use malloc or static arrays for big
+    data.
+
+The stages talk through temporary files in /var/tmp, named ccNNN-N.i/.s/.o.
+cc deletes them when it is done, except with -v, and after an error.  If a
+crash leaves some behind, remove them:  rm /var/tmp/cc*
+
+Make sure the disk has a few hundred KB free (df).
+
+
+6. THE C LANGUAGE ACCEPTED
+--------------------------
+
+GCC 1.42 is from 1992.  It reads C89 (ANSI C) for the most part: function
+prototypes, const and volatile, enum, struct passing and return, bit
+fields, initialisers of aggregates, stdarg.h with ... argument lists, long
+long, and adjacent string literals all work.
+
+What it does not accept:
+
+  * // comments.  Use /* ... */.
+  * Declarations after a statement in the same block (C99).  Declare
+    variables at the start of the block.
+  * Designated initialisers (.a = 1) and other C99 features.
+  * __restrict, __extension__ and __attribute__ with arguments (they are
+    silently removed by the cc driver and headers).
+  * Code for processors above the 68000: only 68000 instructions are
+    generated.
+
+Sizes: char 1, short 2, int 4, long 4, pointers 4, long long 8, float 4,
+double 8, byte order big endian.  Unaligned word or long access to an odd
+address makes the 68000 raise an address error and the process is killed
+with SIGBUS: align your data.
+
+Because there is no MMU, there is no fork(), only vfork(), and the stack
+of a program has a fixed size (see -s).
+
+
+7. THE ASSEMBLER AND THE LINKER
+-------------------------------
+
+as turns the assembly that cc1 writes into an object file.  It is not a
+general-purpose assembler:
+
+    as [-u] [-o out.o] file.s
+
+Motorola operand syntax, GNU-style directives (.text, .data, .globl,
+.long, ...), only plain 68000 instructions.  By default it removes the
+leading underscore of every C symbol (GCC 1.42 adds one in front of
+every name, the C library does not use it); -u keeps the names as they
+are.
+
+ld links one or more ELF objects and archives into the flat binary
+format that the kernel runs:
+
+    ld [-o out] [-L dir] [-s stack] [-M] files.o libs.a -lname ...
+
+-M prints a link map.  Errors look like:
+
+    ld: undefined symbol: foo         you forgot a file or a -l (often -lm)
+    ld: cannot find -lfoo             there is no libfoo.a in /usr/lib or -L
+
+
+8. TESTING THE COMPILER
+-----------------------
+
+The disk has a test suite: it compiles and runs a set of test programs
+(integer, floating point, 64 bit, stdio, string, file and math library
+functions, some of them also with -O) and compares their output with what
+is expected:
+
+    sh /usr/lib/gcc/tests/run.sh
+
+It takes several minutes.  It prints "== name" before each test, then "ok
+name" or "FAIL name (stage, reason)", and ends with "ALL OK" if every test
+passed.  The last test, addrerr, deliberately makes the CPU raise an address
+error: you see "EMT trap" (an emulator message) or a similar line, followed by
+"ok addrerr (killed, ...)".  That is the expected behaviour.
+
+The sources of the tests, in /usr/lib/gcc/tests/*.c, are small examples
+of what the compiler can do: hello.c, float.c, stdio.c, string.c,
+fileio.c, libm.c and others.
+
+If a test fails, the text in brackets tells where: "cc" means the
+compiler failed, "run" means the program failed, "output differs" means
+it ran and printed something else.  The program's output is kept in
+/var/tmp/t_NAME.out.
+
+
+9. TROUBLESHOOTING
+------------------
+
+cc: cannot execute /usr/bin/cc1       cc1 missing or damaged: the disk image
+                                      needs to be rebuilt.
+cc: ... killed by SIGSEGV (out of memory?)   not enough RAM: see section 5.
+file.c:12: parse error before ...     syntax error; look at line 11 and 12,
+                                      and at section 6 for what is unsupported.
+file.c:3: undefined or invalid # directive   a # line the preprocessor
+                                      does not know.
+file.s:7: error: ...  (from as)       the assembler rejected a line; look at
+                                      it with  cc -S file.c
+ld: undefined symbol: sqrt            add -lm.
+a program prints garbage after a      the function was not declared: add
+   call to a function                 the right #include (math.h for sqrt).
+program killed with SIGSEGV or SIGBUS     stack too small (-s), odd address
+                                      access, or a bad pointer.
+
+When something is unclear, cc -v shows what runs, and cc -S shows the
+assembly the compiler wrote.
+
+
+10. WHERE EVERYTHING IS
+-----------------------
+
+    /usr/bin/cc, cpp, cc1, as, ld, ar    the tools
+    /usr/lib/crt0.o                      program startup
+    /usr/lib/libc.a                      C library
+    /usr/lib/libm.a                      math library
+    /usr/lib/libgcc1.a, libgcc.a         compiler support routines
+    /usr/include                         C library headers
+    /usr/lib/gcc/include                 stdarg.h, varargs.h, stddef.h
+    /usr/lib/gcc/tests                   test suite, sample programs
+    /usr/share/doc/cc/cc-guide.txt       this guide
+    /usr/man/man1/cc.1                   the man page
+    /var/tmp                             temporary files
+
+The sources of the toolchain are in the uclinux-mac-plus repository
+under user/cc; user/cc/gcc-1.42/README.uclinux lists what was changed
+from GCC 1.42 and why.

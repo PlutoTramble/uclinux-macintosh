@@ -1,0 +1,86 @@
+.TH CC 1 "" "uClinux for the Macintosh Plus"
+.SH NAME
+cc \- C compiler for the Macintosh Plus
+.SH SYNOPSIS
+.B cc
+[\fB\-c\fR] [\fB\-S\fR] [\fB\-E\fR] [\fB\-o\fR \fIout\fR] [\fB\-O\fR]
+[\fB\-I\fR\fIdir\fR] [\fB\-D\fR\fIname\fR[=\fIval\fR]] [\fB\-U\fR\fIname\fR]
+[\fB\-L\fR\fIdir\fR] [\fB\-l\fR\fIname\fR] [\fB\-s\fR \fIstack\fR] [\fB\-v\fR]
+\fIfile\fR ...
+.SH DESCRIPTION
+.B cc
+compiles C programs for the 68000 and runs on the Mac itself.  It runs
+.BR cpp ,
+.BR cc1
+(GNU CC 1.42),
+.B as
+and
+.B ld
+one after the other and writes a program that uClinux can run.
+.PP
+Files ending in .c are compiled, .i (preprocessed C) are compiled, .s are
+assembled, and .o and .a files are linked.  The program is linked with
+/usr/lib/crt0.o and libc; use \fB\-lm\fR for the math library.
+.SH OPTIONS
+.TP
+.B \-c
+Stop after assembling: write file.o.
+.TP
+.B \-S
+Stop after compiling: write file.s.
+.TP
+.B \-E
+Only preprocess; the result goes to standard output.
+.TP
+\fB\-o\fR \fIout\fR
+Name of the output file (default a.out).
+.TP
+.B \-O
+Optimise.  Any level other than 0 is the same.
+.TP
+\fB\-I\fR\fIdir\fR
+Search dir for include files.
+.TP
+\fB\-D\fR\fIname\fR[=\fIval\fR]
+Define a macro.
+.TP
+\fB\-U\fR\fIname\fR
+Undefine a macro.
+.TP
+\fB\-L\fR\fIdir\fR
+Search dir for libraries (/usr/lib is always searched).
+.TP
+\fB\-l\fR\fIname\fR
+Link with libname.a.
+.TP
+\fB\-s\fR \fIstack\fR
+Stack size of the program in bytes (default 16384).
+.TP
+.B \-v
+Print the command of each stage and keep the temporary files in /var/tmp.
+.PP
+\-g, \-w, \-W..., \-f..., \-m..., \-pedantic and \-ansi are accepted and ignored.
+.SH EXAMPLES
+.nf
+cc hello.c \-o hello
+cc \-O prog.c \-o prog \-lm
+cc \-c util.c
+cc main.c util.o \-o prog
+.fi
+.SH NOTES
+Math functions need #include <math.h> and \-lm.  The C language is C89 as
+understood by GCC 1.42: no // comments, no declarations after statements.
+There is only the 4 MB or less of RAM of the Mac Plus and no MMU: keep
+source files small.
+.SH FILES
+.nf
+/usr/share/doc/cc/cc-guide.txt   the full guide
+/usr/lib/gcc/tests/run.sh        test suite for the compiler
+/usr/include                     C library headers
+/usr/lib                         crt0.o, libc.a, libm.a, libgcc*.a
+/var/tmp                         temporary files
+.fi
+.SH SEE ALSO
+.BR as (1),
+.BR ld (1),
+.BR ar (1)
