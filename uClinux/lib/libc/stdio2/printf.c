@@ -17,6 +17,30 @@
  * -RDB
  */
 
+/* History (uClinux for the Macintosh Plus):
+ *
+ * prtfld(): count a '+' or ' ' sign, fix the sign padding.
+ *   A '+' or ' ' flag put a sign in front of a number, but prtfld() did
+ *   not count it in the field length.  The sign was printed as one of the
+ *   len characters of the field, so the last digit was dropped:
+ *
+ *       printf("%+d", 42)    printed "+4"      (C: "+42")
+ *       printf("% d", 0)     printed " "       (C: " 0")
+ *
+ *   The code that handled the sign in three different places of the output
+ *   loop (left padding with '0', precision zeros, main field) also
+ *   disagreed about whether the sign belongs to len, and printed one
+ *   character too many for negative numbers (the NUL after the digits) or
+ *   never ended (printf("%-5.3d", 7) looped forever).
+ *
+ *   Now len is only the digits.  The sign (a '-' taken from the buffer, or
+ *   the '+' / ' ' flag) is printed in one place, takes one column of the
+ *   width and comes before the zeros of a '0' flag or a precision.
+ *   Affects libc.a and libm.a (the float printf).
+ *   Covered by: user/cc/tests/stdio.c (run on the Mac) and
+ *   user/cc/tests/libc-patch-check (run at build time against glibc).
+ */
+
 #include <sys/types.h>
 #include <fcntl.h>
 #include <string.h>
@@ -209,6 +233,7 @@ prtfld(FILE *op, char *buf, int len, int ljustf, char sign, char pad,
  */
 {
 	int cnt = 0;
+	int slen = 0;
 
 	if (maxlen == 0)
 		return(0);
@@ -216,17 +241,15 @@ prtfld(FILE *op, char *buf, int len, int ljustf, char sign, char pad,
 	if (!numeric) {
 		sign = '\0';
 		pad = ' ';
-	} else if (*buf == '-')
+	} else if (*buf == '-') {
 		sign = *buf++;
+		len--;			/* LEN counts the digits only */
+	}
 
 	if (preci >= 0) {
 		if (numeric) {
 			if (pad == '0') preci = -1;
 			else preci -= len;
-			if (sign) {
-				if (preci >= 0)	preci++;
-				else		len++;
-			}
 		} else {
 			if (len > preci)	/* limit max data width */
 				len = preci;
@@ -234,35 +257,43 @@ prtfld(FILE *op, char *buf, int len, int ljustf, char sign, char pad,
 		}
 	}
 
-	if (width < len)	/* flexible field width or width overflow */
-		width = len;
+	/*
+	* The sign (a '-' taken from buf, or the '+' / ' ' flag) is printed
+	* separately and counts for one column; len is the digits only.
+	*/
+	if (sign)
+		slen = 1;
+	if (preci < 0)
+		preci = 0;
+
+	if (width < len + slen + preci)	/* flexible field width or width overflow */
+		width = len + slen + preci;
 
 	/*
-	* at this point: width = total field width len   = actual data width
-	* (including possible sign character)
+	* at this point: width = total field width, len = digits,
+	* slen = sign column, preci = leading zeros
 	*/
-	width -= len;
-	if (preci > 0)
-		width -= preci;
+	width -= len + slen + preci;
 
-	while (width>0 || len>0 || preci > 0) {
+	while (width>0 || sign || len>0 || preci > 0) {
 		char ch;
 		if (!ljustf && width>0)	{	/* left padding */
-			--width;
-			if (len > 0 && sign && pad == '0')
-				goto showsign;
-			ch = pad;
-		} else if (preci>0 && !ljustf) {/* numeric 0 padding */
+			if (sign && pad == '0') {	/* sign before the zeros */
+				ch = sign;
+				sign = '\0';
+			} else {
+				--width;
+				ch = pad;
+			}
+		} else if (sign) {		/* sign */
+			ch = sign;
+			sign = '\0';
+		} else if (preci>0) {		/* numeric 0 padding */
 			preci--;
-			if (sign) goto showsign;
 			ch = '0';
 		} else if (len>0) {
 			--len;
-			if (sign) {
-showsign:			ch = sign;	/* sign */
-				sign = '\0';
-			} else
-				ch = *buf++;	/* main field */
+			ch = *buf++;		/* main field */
 		} else {
 			ch = pad;		/* right padding */
 			--width;

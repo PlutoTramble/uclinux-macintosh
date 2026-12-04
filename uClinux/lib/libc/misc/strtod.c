@@ -11,6 +11,28 @@
  *
  * There are a number of compile-time options below.
  *
+ * History (uClinux for the Macintosh Plus):
+ *
+ * Exact mantissa digits.  strtod built the mantissa as
+ * number = number * 10. + digit in a double, so every digit past 2**53
+ * rounded, and a literal with a fraction was then divided by a power of
+ * ten:
+ *
+ *     atof ("9223372036854775808.0")   gave 0x43e00000 00000001
+ *                                      (2**63 + 1 ulp)
+ *
+ * The first 19 significant digits (the most an unsigned long long holds)
+ * are now accumulated in an unsigned long long and converted to double
+ * once, so the mantissa is the correctly rounded value of its digits.  The
+ * digits after the 19th only adjust the exponent, as before
+ * (MAX_SIG_DIGITS is 19 instead of 20).  "9223372036854775808.0" has 20
+ * digits: the last one, a 0, is dropped and the exponent adjustment
+ * cancels the decimal point, so no divide is done.
+ *
+ * The Mac cc1 does not use this strtod for its literals (it has its own
+ * atof in user/cc/gcc-compat.c, for the same reason); this fixes
+ * atof/strtod for the programs that are built on the Mac.
+ * Covered by: user/cc/tests/dconst.c (atof checks, run on the Mac).
  */
 
 /*****************************************************************************/
@@ -61,7 +83,8 @@
 #include <float.h>
 
 #if _STRTOD_RESTRICT_DIGITS
-#define MAX_SIG_DIGITS 20
+/* 19 digits fit an unsigned long long (up to 9999999999999999999) */
+#define MAX_SIG_DIGITS 19
 #define EXP_DENORM_ADJUST MAX_SIG_DIGITS
 #define MAX_ALLOWED_EXP (MAX_SIG_DIGITS  + EXP_DENORM_ADJUST - DBL_MIN_10_EXP)
 
@@ -93,6 +116,7 @@ extern int _zero_or_inf_check(double x);
 double strtod(const char *str, char **endptr)
 {
     double number;
+    unsigned long long mant;
 #if _STRTOD_LOG_SCALING
     double p10;
 #endif
@@ -119,6 +143,7 @@ double strtod(const char *str, char **endptr)
     }
 
     number = 0.;
+    mant = 0;
 #if _STRTOD_RESTRICT_DIGITS || _STRTOD_ENDPTR
     num_digits = -1;
 #endif
@@ -134,7 +159,7 @@ double strtod(const char *str, char **endptr)
 	if (num_digits || (*pos != '0')) { /* had/have nonzero */
 	    ++num_digits;
 	    if (num_digits <= MAX_SIG_DIGITS) { /* is digit significant */
-		number = number * 10. + (*pos - '0');
+		mant = mant * 10 + (*pos - '0');
 	    }
 	}
 #else
@@ -159,6 +184,7 @@ double strtod(const char *str, char **endptr)
 #endif
 
 #if _STRTOD_RESTRICT_DIGITS
+    number = (double) mant;	/* one rounding, of the exact digits */
     if (num_digits > MAX_SIG_DIGITS) { /* adjust exponent for skipped digits */
 	exponent_power += num_digits - MAX_SIG_DIGITS;
     }

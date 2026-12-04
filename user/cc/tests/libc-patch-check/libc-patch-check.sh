@@ -1,9 +1,9 @@
 #!/bin/sh
-# Builds the (patched) libc stdio2/printf.c and scanf.c for the host and
+# Builds the libc stdio2/printf.c and scanf.c (with the Mac Plus fixes) for the host and
 # compares them with glibc (libc-patch-check.c).  Used by host-check.sh.
 #
 # usage: libc-patch-check.sh <libc dir with stdio2/ and misc/> [work dir]
-#   (build-libc.sh patches a shadow copy; pass that copy's libc directory)
+#   (build-libc.sh passes its shadow copy of uClinux/lib/libc)
 # Exit status 0 when all comparisons agree.
 
 LIBC=${1:?libc directory}

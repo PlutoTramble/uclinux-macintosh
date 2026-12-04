@@ -1,5 +1,6 @@
-/* Host test for the libc patches in user/cc/patches/libc: runs the real
-   (patched) stdio2/printf.c and stdio2/scanf.c against glibc.
+/* Host test for the Mac Plus fixes in uClinux/lib/libc (see the header of
+   stdio2/printf.c and stdio2/scanf.c): runs the real stdio2/printf.c and
+   stdio2/scanf.c against glibc.
    Built and run by libc-patch-check.sh.  */
 #include <stdio.h>
 #include <string.h>

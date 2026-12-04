@@ -11,58 +11,53 @@
 
 char * gcvt(double f, size_t ndigit, char * buf)
 {
-  int i;
-  unsigned long long z,k;
-  int exp = 0;
+  int i, nint;
+  unsigned long long z,k,p10;
   char *c = buf;
-  double f2,t,scal;
+  double scal;
   int   sign = 0;
 
   if((int)ndigit == -1)
     ndigit = 5;
 
-  /* Unsigned long long only allows for 20 digits of precision
-   * which is already more than double supports, so we limit the
-   * digits to this.  long double might require an increase if it is ever
-   * implemented.
+  /* The number is scaled to an integer with ndigit decimals and rounded
+   * once, so a carry (99.999 -> 100.00) is part of the integer and the
+   * number of digits is known before anything is written.  An unsigned
+   * long long holds 10**19 at most.
    */
-  if (ndigit > 20)
-	  ndigit = 20;
-  
+  if (ndigit > 19)
+	  ndigit = 19;
+
   if (f < 0.0) {
     sign = 1;
     f = -f;
-	 buf++;
   }
 
   scal = 1;
   for (i=ndigit; i>0; i--)
 	  scal *= 10;
-  k = f + 0.1 / scal;
-  f2 = f - k;
-  if (!f) {
-    PSH('0');
-    if(ndigit > 0)
-      PSH('.');
-    for (i=0;i<ndigit;i++)
-      PSH('0');
-  	   PSH(0);
-  	 return c;
+  /* a value too big to scale loses decimals instead of overflowing */
+  while (ndigit > 0 && f * scal >= 1.0e19) {
+	  ndigit--;
+	  scal /= 10;
   }
 
-  i = 1;
-  while (f >= 10.0) {
-  	f /= 10.0;
-  	i++;
-  }
+  p10 = 1;
+  for (i=ndigit; i>0; i--)
+	  p10 *= 10;
+  z = f * scal + 0.5;
+  k = z / p10;			/* integer part */
+  z = z % p10;			/* decimals */
 
-  buf += i + ndigit + 1; 	
+  nint = 1;
+  for (p10 = k; p10 >= 10; p10 /= 10)
+	  nint++;
+
+  buf += sign + nint + (ndigit > 0 ? ndigit + 1 : 0);
 
   PSH1(0);
 
-  if(ndigit > 0) {	
-	  t = f2 * scal;
-	 z = t + 0.5;
+  if(ndigit > 0) {
     for (i = 0;i < ndigit;i++)
     {
       PSH1('0'+ (z % 10));
@@ -70,8 +65,6 @@ char * gcvt(double f, size_t ndigit, char * buf)
     }
     PSH1('.');
   }
-  else
-    PSH1(0);
 
   do {
     PSH1('0'+ (k % 10));

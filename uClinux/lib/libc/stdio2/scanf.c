@@ -322,6 +322,29 @@ va_list ap;
 		  goto done;
 	    }
 
+	    /* %x accepts an optional 0x / 0X prefix, like %i does */
+	    if (base == 16 && c == '0' && (*fmt == 'x' || *fmt == 'X'))
+	    {
+	       usedcnt++;
+	       c = getc(fp);
+	       if (c < 1)
+		  goto savnum;
+	       if ((c != 'x')
+		   && (c != 'X'))
+	       {
+		  digits[16] = '\0';
+		  goto zeroin;
+	       }
+	       /* after the x: a hex digit goes on, anything else leaves the
+		  number as 0 (the 0x has been used up) */
+	       usedcnt++;
+	       c = getc(fp);
+	       if (c < 1)
+		  goto savnum;
+	       digits[16] = '\0';
+	       goto zeroin;
+	    }
+
 	    digits[base] = '\0';
 	    p = ((unsigned char *)
 		 strchr(digits, toupper(c)));
