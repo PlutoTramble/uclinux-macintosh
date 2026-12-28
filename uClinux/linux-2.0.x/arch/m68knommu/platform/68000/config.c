@@ -72,6 +72,8 @@ extern void mac_keyb_int_handler(void);
 extern void fbcon_vbl_handler(int irq, struct pt_regs *fp, void *dummy);
 
 extern void mac_sound_vblank(void);
+extern void mac_adb_interrupt(void);
+extern void mac_adb_vbl(void);
 #endif
 
 void config_M68000_irq(void);
@@ -106,6 +108,7 @@ static void timer1_interrupt(int irq, void *dummy, struct pt_regs * regs)
 
 #ifdef CONFIG_MAC_PLUS
 extern char *command_line_from_bootloader;
+extern unsigned long machine_info_from_bootloader;
 extern int (*mach_keyb_init) (void);
 
 #define VIA_TIME(ms) ((ms) * 392)
@@ -138,26 +141,34 @@ static volatile int via_in_irq;
 // VIA interrupt
 static void via_interrupt(int irq, void *dev_id, struct pt_regs *regs) {
     register u_char flag;
+    char is_mac_plus = (((machine_info_from_bootloader >> 16) & 0xFFFF) == 0x0075);
 
     if (via_in_irq)
         return; // nested through IPL3: the outer call (or the next IPL1) handles it
     via_in_irq = 1;
 
     flag = MAC_VIA_IFR;
-    MAC_VIA_IFR = 0xff; // clear interrupt flags
+    // only clear the flags we read:
+    MAC_VIA_IFR = MAC_VIA_IFR = flag & 0x7f;
 
     // call interrupt handler based on interrupt flags
 
     if (flag & MAC_VIA_INT_KBRDY) {
         // keyboard ready interrupt, placed before everything else since keyboard timings are fucky and we want it prioritized
-        mac_keyb_int_ready();
+        if (is_mac_plus)
+            mac_keyb_int_ready();
+        else
+            mac_adb_interrupt();
     }
 
     if (flag & MAC_VIA_INT_VBLANK) {
         // vblank interrupt
         mac_sound_vblank();
         fbcon_vbl_handler(irq, regs, dev_id);
-        mac_keyb_send_queue();
+        if (is_mac_plus)
+            mac_keyb_send_queue();
+        else
+            mac_adb_vbl();
     }
 
     /*if (flag & MAC_VIA_INT_KBCLK) {
@@ -253,7 +264,7 @@ BSP_sched_init(void (*timer_routine)(int, void *, struct pt_regs *))
     request_irq(MAC_INT_NUM_VIA_SCC - VEC_SPUR,
                 via_scc_interrupt, IRQ_FLG_LOCK, "via-and-scc", NULL);
 
-    printk("Mac Plus support (C) 2022, 2024 velleda\n");
+    printk("Macintosh support (C) 2022, 2024 velleda, 2026 PlutoTramble\n");
 #endif
 }
 

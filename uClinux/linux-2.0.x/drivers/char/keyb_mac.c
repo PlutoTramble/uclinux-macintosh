@@ -13,6 +13,7 @@
 #include "kbd_kern.h"
 
 #include "../../arch/m68knommu/platform/68000/MacPlus/mac_hw.h"
+#include "adb.h"
 
 u_short plain_map[NR_KEYS] = {
 	0xfb61,	0xfb73,	0xfb64,	0xfb66,	0xfb68,	0xfb67,	0xfb7a,	0xfb78,
@@ -270,6 +271,8 @@ struct kbdiacr accent_table[MAX_DIACR] = {
 
 unsigned int accent_table_size = 68;
 
+extern unsigned long machine_info_from_bootloader;
+
 int setkeycode(unsigned int scancode, unsigned int keycode) {
     return -EOPNOTSUPP;
 }
@@ -323,6 +326,7 @@ static inline void queue_send(struct mac_keyb *keyb, register u_char cmd) {
 void mac_keyb_init(void) {
 	//printk("keyb init!\n");
     static u_char numlock_done = 0;
+	u_char is_mac_plus = (((machine_info_from_bootloader >> 16) & 0xFFFF) == 0x0075);
     if (!numlock_done) {
         int i;
         numlock_done = 1;
@@ -332,6 +336,15 @@ void mac_keyb_init(void) {
             kbd_table[i].default_ledflagstate |= 1 << VC_NUMLOCK;
         }
     }
+	if (!is_mac_plus)
+	{
+		static u_char adb_started = 0;
+		if (!adb_started) {
+			adb_started = 1;
+			mac_adb_init();
+		}
+		return;
+	}
     keypad_prefix = 0;
     MAC_VIA_IER = 0x80 | MAC_VIA_INT_KBRDY | MAC_VIA_INT_KBDAT | MAC_VIA_INT_KBCLK;
     the_keyb.initialized = 0;
@@ -361,6 +374,45 @@ void mac_keyb_send_queue(void) {
 }
 
 extern void process_keycode(int);
+
+// ADB keyboard packet: buf[0] is the Talk register 0 command of address 2, followed by two key transitions
+// (bit 7: key up, bits 6-0: key code, 0xff: nothing). ADB key codes are the same as the keymaps' ones
+static u_char adb_keys_down[16]; // bitmap of the keys reported down
+
+static void adb_key(u_char c) {
+	u_char code = c & 0x7f;
+	if (c == 0xff || code == 0x7f) // nothing, or the power key
+		return;
+	if (code == 0x39) {
+		// if the key is CAPS, fake a press/release.
+		process_keycode(0x39);
+		process_keycode(0x80 | 0x39);
+		return;
+	}
+	if (c & 0x80)
+		adb_keys_down[code >> 3] &= ~(1 << (code & 7));
+	else
+		adb_keys_down[code >> 3] |= 1 << (code & 7);
+	process_keycode(c);
+}
+
+void mac_adb_keyb_input(const unsigned char *buf, int len) {
+	if (len < 3 || buf[0] != 0x2c) // not a Talk register 0 reply with data from address 2
+		return;
+	adb_key(buf[1]);
+	adb_key(buf[2]);
+}
+
+// release every key still reported down (the key up was lost, e.g. after a bus recovery)
+void mac_adb_keyb_reset(void) {
+	int code;
+	for (code = 0; code < 128; code ++) {
+		if (adb_keys_down[code >> 3] & (1 << (code & 7))) {
+			adb_keys_down[code >> 3] &= ~(1 << (code & 7));
+			process_keycode(0x80 | code);
+		}
+	}
+}
 
 // TODO: put this in bottom half?
 static inline void data_int_partial(void) {

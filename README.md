@@ -37,12 +37,11 @@ There may still be bugs.
 - serial : modem port = `/dev/ttyS0`, printer port = `/dev/ttyS1`
 - Daynaport SCSI to ethernet adapter
 - Working GCC 1.42 compiler
+- works on Macintosh Plus, SE, and Classic
 
 ## what doesn't
 - mouse
 - floppy drives
-- it boots on other compact Macintoshes (classic and se), but is unusable
-  - (fix is underway)
 
 ## Acknowledgements
 

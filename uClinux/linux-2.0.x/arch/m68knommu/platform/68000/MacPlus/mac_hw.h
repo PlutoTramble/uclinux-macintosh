@@ -72,6 +72,21 @@
 #define MAC_VIA_INT_VBLANK  0x2     // Vertical blanking interrupt
 #define MAC_VIA_INT_1SEC    0x1     // One-second interrupt
 
+// ADB: VIA register B bits, all active low
+#define MAC_VIA_ADB_INT     0x08    // PB3, ADB interrupt / transfer request (input)
+#define MAC_VIA_ADB_ST0     0x10    // PB4, ADB state bit 0 (output)
+#define MAC_VIA_ADB_ST1     0x20    // PB5, ADB state bit 1 (output)
+#define MAC_VIA_ADB_ST_MASK 0x30
+#define MAC_VIA_ADB_ST_CMD  0x00    // command byte
+#define MAC_VIA_ADB_ST_EVEN 0x10    // even data byte
+#define MAC_VIA_ADB_ST_ODD  0x20    // odd data byte
+#define MAC_VIA_ADB_ST_IDLE 0x30    // idle
+
+// VIA ACR shift register control bits
+#define MAC_VIA_ACR_SR_CTRL 0x1c    // shift register control mask
+#define MAC_VIA_ACR_SR_EXT  0x0c    // shift in on external clock
+#define MAC_VIA_ACR_SR_OUT  0x10    // shift out if set
+
 // keyboard commands
 #define MAC_KEYB_INQ        0x10    // Inquiry
 #define MAC_KEYB_INST       0x14    // Instant

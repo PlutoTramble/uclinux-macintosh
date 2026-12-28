@@ -148,7 +148,7 @@
 //
 // ---------------------------------------------------------
 // This is where feature definitions go.  Generally speaking,
-// turning this stuff off makes things a bit smaller (and less 
+// turning this stuff off makes things a bit smaller (and less
 // pretty/useful).
 //
 //
@@ -220,7 +220,7 @@
 //Enable init being called as /linuxrc
 //#define BB_FEATURE_LINUXRC
 //
-//Have init enable core dumping for child processes (for debugging only) 
+//Have init enable core dumping for child processes (for debugging only)
 //#define BB_FEATURE_INIT_COREDUMPS
 //
 //Make sure nothing is printed to the console on boot
@@ -233,7 +233,7 @@
 //#define BB_FEATURE_IPC_SYSLOG
 //
 //Disable for a simple tail implementation (2.34k vs 3k for the full one).
-//Both provide 'tail -f', but this cuts out -c, -q, -s, and -v. 
+//Both provide 'tail -f', but this cuts out -c, -q, -s, and -v.
 //#define BB_FEATURE_FANCY_TAIL
 //
 // Enable support for loop devices in mount
@@ -242,7 +242,7 @@
 // Enable support for a real /etc/mtab file instead of /proc/mounts
 //#define BB_FEATURE_MTAB_SUPPORT
 //
-// Enable support for mounting remote NFS volumes. 
+// Enable support for mounting remote NFS volumes.
 // You may need to mount with "-o nolock" if you are
 // not running a local portmapper daemon...
 //
@@ -250,7 +250,7 @@
 // uClibc with INCLUDE_RPC=true (contained in the Config file)
 //#define BB_FEATURE_NFSMOUNT
 //
-// Enable support forced filesystem unmounting 
+// Enable support forced filesystem unmounting
 // (i.e., in case of an unreachable NFS system).
 //#define BB_FEATURE_MOUNT_FORCE
 //
@@ -269,7 +269,7 @@
 // Enable uniqe sort
 //#define BB_FEATURE_SORT_UNIQUE
 //
-// Enable command line editing in the shell.  
+// Enable command line editing in the shell.
 // Only relevant if a shell is enabled. On by default.
 #define BB_FEATURE_COMMAND_EDITING
 //
@@ -301,10 +301,10 @@
 // Only relevant if a shell is enabled.
 //#define BB_FEATURE_SH_FANCY_PROMPT
 //
-// Uncomment this option to disable job control.  Job control lets you 
-// run jobs in the background (which completely useless for is all you 
+// Uncomment this option to disable job control.  Job control lets you
+// run jobs in the background (which completely useless for is all you
 // are doing is running scripts).  Disabing this is bad for interactive
-// use, since when you hit ^C in an application, it will also kill the 
+// use, since when you hit ^C in an application, it will also kill the
 // shell.  This adds about 2.5k on an x86 system.
 //#define BB_FEATURE_ASH_JOB_CONTROL
 //
@@ -349,7 +349,7 @@
 //#define BB_FEATURE_IFCONFIG_BROADCAST_PLUS
 //
 // Enable busybox --install [-s]
-// to create links (or symlinks) for all the commands that are 
+// to create links (or symlinks) for all the commands that are
 // compiled into the binary.  (needs /proc filesystem)
 //#define BB_FEATURE_INSTALLER
 //
