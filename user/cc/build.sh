@@ -31,16 +31,17 @@ docker run \
     --mount type=bind,source="${UCLINUX_DIR}",target=/linux${CTR_MOUNT_OPTS} \
     --mount type=bind,source="${GCC_DIR}",target=/gcc,readonly${CTR_MOUNT_OPTS} \
     --workdir /build \
+    --rm \
     -t uclinux-buildenv:0.1 \
     sh /build/build-in-container.sh
 
 echo " ==== installing the toolchain into ${ROOTDIR}"
 mkdir -p "${ROOTDIR}/usr/bin" "${ROOTDIR}/usr/lib/gcc/include" "${ROOTDIR}/usr/include"
 for t in cc cc1 cpp as ld; do
-    cp --remove-destination "build/bin/$t" "${ROOTDIR}/usr/bin/$t"
+    install -m 755 "build/bin/$t" "${ROOTDIR}/usr/bin/$t"
 done
 for l in crt0.o libc.a libm.a libgcc1.a libgcc.a; do
-    cp --remove-destination "build/lib/$l" "${ROOTDIR}/usr/lib/$l"
+    install -m 755 "build/lib/$l" "${ROOTDIR}/usr/lib/$l"
 done
 
 # headers: the libc ones (asm, linux and machine are symlinks, copy what they point to)

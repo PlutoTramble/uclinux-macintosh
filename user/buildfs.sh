@@ -2,6 +2,10 @@
 set -e
 cd "$(dirname "$0")"
 
+if [ "$(uname -s)" = "Darwin" ]; then
+  export PATH="/opt/homebrew/opt/coreutils/libexec/gnubin:/opt/homebrew/opt/gnu-tar/libexec/gnubin:/opt/homebrew/bin:$PATH"
+fi
+
 FILE=root.img
 SIZE_MB=${SIZE_MB:-32}
 FSDIR=rootdir
@@ -18,7 +22,7 @@ install_bootloader() {
 for tool in mke2fs debugfs fakeroot od; do
     command -v "$tool" >/dev/null 2>&1 ||
     {
-      echo "error: '$tool'";
+      echo "error: missing '$tool'";
       exit 1;
     }
 done
@@ -35,6 +39,8 @@ done
   exit 1;
 }
 
+[ -f "$CMDLINE_FILE" ] || cp "${CMDLINE_FILE}.default" "$CMDLINE_FILE"
+
 echo "Creating empty ${SIZE_MB} MB image and writing partition map + bootloader..."
 rm -f "$FILE"
 truncate -s "${SIZE_MB}M" "$FILE"
@@ -48,8 +54,9 @@ PART_BLOCKS=
 for i in 1 2 3 4 5 6 7 8; do
   TYPE=$(dd if="$FILE" bs=1 skip=$((i * 512 + 48)) count=32 2>/dev/null | tr -d '\0')
   if [ "$TYPE" = "Apple_UNIX_SVR2" ]; then
-      PART_START=$(od -An -tu4 --endian=big -j $((i * 512 + 8)) -N4 "$FILE" | tr -d ' ')
-      PART_BLOCKS=$(od -An -tu4 --endian=big -j $((i * 512 + 12)) -N4 "$FILE" | tr -d ' ')
+      # big endian
+      PART_START=$(printf "%d" "0x$(xxd -p -s $((i * 512 + 8)) -l 4 "$FILE")")
+      PART_BLOCKS=$(printf "%d" "0x$(xxd -p -s $((i * 512 + 12)) -l 4 "$FILE")")
       break
   fi
 done
@@ -76,12 +83,23 @@ else
     echo "warning: kernel hasn't been built yet (uClinux/build.sh), resulting image will not be bootable"
 fi
 
-[ -f "$CMDLINE_FILE" ] || cp "${CMDLINE_FILE}.default" "$CMDLINE_FILE"
 cp "$CMDLINE_FILE" "$STAGE/cmdline"
 
 echo "Building ext2 filesystem inside the image..."
 # fakeroot makes everything look like it belongs to root (uid 0) without being root
-fakeroot sh -c "chown -R 0:0 '$STAGE' && mke2fs -q -F -t ext2 -O none -I 128 -b 1024 -E offset=$OFFSET,root_owner=0:0 -d '$STAGE' '$FILE' ${FS_KB}"
+
+# Use temporary script as a workaround for macos
+TMPSCRIPT=$(mktemp)
+cat << 'EOF' > "$TMPSCRIPT"
+#!/bin/sh
+set -e
+chown -R 0:0 "$1"
+mke2fs -q -F -t ext2 -O none -I 128 -b 1024 -E "offset=$2,root_owner=0:0" -d "$1" "$3" "$4"
+EOF
+chmod +x "$TMPSCRIPT"
+
+fakeroot "$TMPSCRIPT" "$STAGE" "$OFFSET" "$FILE" "$FS_KB"
+rm -f "$TMPSCRIPT"
 
 echo "Creating device nodes..."
 CMDS=$(mktemp)

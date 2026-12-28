@@ -158,10 +158,11 @@ def parse_log(path, entries):
 
 def main():
     logs = sys.argv[1:]
-    if not logs:
-        if not os.path.isdir(LOG_DIR):
-            sys.exit("no logs given and %s doesn't exist, run ./build-all.sh first" % LOG_DIR)
-        logs = sorted(os.path.join(LOG_DIR, n) for n in os.listdir(LOG_DIR) if n.endswith(".log"))
+    # TODO Investigate if there's really a log file generated, or delete
+    # if not logs:
+    #     if not os.path.isdir(LOG_DIR):
+    #         sys.exit("no logs given and %s doesn't exist, run ./build-all.sh first" % LOG_DIR)
+    #     logs = sorted(os.path.join(LOG_DIR, n) for n in os.listdir(LOG_DIR) if n.endswith(".log"))
 
     if not os.path.isdir(os.path.join(TOOLCHAIN_DIR, "gcc")):
         export_toolchain_headers()

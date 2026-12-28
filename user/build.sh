@@ -28,6 +28,7 @@ makeFileIn() {
         --mount type=bind,source="$(pwd)",target=/build \
         --mount type=bind,source="${UCLINUX_DIR}",target="${CONT_UCLINUX_DIR}" \
         --workdir /build \
+        --rm \
         -t uclinux-buildenv:0.1 \
         sh -c "$before ; make -f \"${makefile}\" CROSS=\"${CROSS}\" CC=\"${CROSS}gcc\" LD=\"${CROSS}ld\" CFLAGS=\"${CFLAGS}\" LDFLAGS=\"${LDFLAGS}\" LDLIBS=\"${LDLIBS}\" ${target}"
     cd "${wd}"
@@ -39,7 +40,7 @@ makeIn() {
 
 copy() {
     echo "copying ${1} -> ${2}"
-    cp --remove-destination "${1}" "${2}"
+    install -m 755 "${1}" "${2}"
 }
 
 mkdir -p "${ROOTDIR}"
@@ -61,6 +62,7 @@ docker run \
     --user $(id -u):$(id -u) \
     --mount type=bind,source="${UCLINUX_DIR}",target=/build \
     --workdir /build \
+    --rm \
     -t uclinux-buildenv:0.1 \
      sh -c "make dep && make subdirs"
 cd "${CWD}"
