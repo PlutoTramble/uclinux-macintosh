@@ -22,7 +22,7 @@ all: $(EXEC1) $(EXEC2)
 
 $(EXEC1): $(OBJS1)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(OBJS1) $(LIBCRYPT) $(LDLIBS)
-	cp init simpleinit
+	cp -f init simpleinit
 
 $(EXEC2): $(OBJS2)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(OBJS2) $(LDLIBS)
